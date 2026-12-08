@@ -27,6 +27,9 @@ Outputs in --out:
                     month, satellite)
   fig_drying_times.png / .pdf   three-panel figure
 
+--quantity uth does the same with clear-sky UTH (%RH, local_/control_uth_clear); the
+outputs then end in _uth (fig_drying_times_uth.png, curves_uth.csv, ...).
+
 Usage:
   python3 analysis/drying_times.py work_1995/monthly/storms_gridsat_wv_1995-0[1-5].nc --out results_1995_jan-may
 """
@@ -43,6 +46,15 @@ ZLAB = {"footprint": "footprint", "0_100km": "0–100 km", "100_200km": "100–2
 ZCOL = {"footprint": "#3b0f70", "0_100km": "#8c2981", "100_200km": "#de4968",
         "200_400km": "#fe9f6d", "400_800km": "#b8b8b8"}
 RING = "0_100km"
+QUANT = {
+    # sign: internal series = sign * anomaly, so that moistening is always negative inside the
+    # fitting code (BT falls when the air moistens, UTH rises); plots show the real sign.
+    "bt": dict(var="wv_clear", sign=1.0, unit="K", cap=15.0, amax=20.0, cmax=5.0,
+               anom="Clear-sky 6.7 µm BT anomaly (K)", diff="Storm minus control (K)", suffix=""),
+    "uth": dict(var="uth_clear", sign=-1.0, unit="%RH", cap=60.0, amax=100.0, cmax=30.0,
+                anom="Clear-sky UTH anomaly (%RH)", diff="Storm minus control (%RH)", suffix="_uth"),
+}
+Q = QUANT["bt"]
 VZA_STATS = [0, 0]        # samples with a matched clear-sky value, of which removed by --vza-max
 
 
@@ -60,8 +72,8 @@ def anomaly(x, ok):
             warnings.simplefilter("ignore", RuntimeWarning)
             base = np.nanmedian(x[:, BASE, :], axis=1, keepdims=True)
     a = x - base
-    a[~(np.abs(a) < 15)] = np.nan
-    return a.astype(np.float32)
+    a[~(np.abs(a) < Q["cap"])] = np.nan
+    return (Q["sign"] * a).astype(np.float32)
 
 
 def load(files, lat_max, allow_nearest=False, vza_max=65.0):
@@ -83,7 +95,7 @@ def load(files, lat_max, allow_nearest=False, vza_max=65.0):
                 "month": str(d.attrs.get("month", os.path.basename(f)[-10:-3]))})
             checks.append(m[["fp_flag", "platform", "shift", "month"]])
             keep = ((m.fp_flag == 0) & (m.latitude.abs() <= lat_max) & (m["shift"] != -99)).values
-            if "control_wv_clear" not in d:
+            if f"control_{Q['var']}" not in d:
                 print(f"{os.path.basename(f)}: no control variables (rebuild with the current "
                       "build_monthly_nc.py); skipped")
                 continue
@@ -102,11 +114,11 @@ def load(files, lat_max, allow_nearest=False, vza_max=65.0):
             if vza_max is not None:                    # slanted views are not comparable
                 with np.errstate(invalid="ignore"):
                     view = (sub.local_vza.values <= vza_max) & (sub.control_vza.values <= vza_max)
-                hasS = np.isfinite(sub.local_wv_clear.values) & same
+                hasS = np.isfinite(sub[f"local_{Q['var']}"].values) & same
                 VZA_STATS[0] += int(hasS.sum()); VZA_STATS[1] += int((hasS & ~view).sum())
                 same = same & view
-            aS = anomaly(sub.local_wv_clear.values, ok("local") & same)
-            aC = anomaly(sub.control_wv_clear.values, ok("control") & same)
+            aS = anomaly(sub[f"local_{Q['var']}"].values, ok("local") & same)
+            aC = anomaly(sub[f"control_{Q['var']}"].values, ok("control") & same)
             checks[-1] = checks[-1].assign(platform_match=np.nan)
             checks[-1].loc[idx, "platform_match"] = same[:, list(dts).index(0) if 0 in dts else 0, 1].astype(float)
         if allow_nearest:
@@ -166,7 +178,7 @@ def fit_curve(dts, d):
         return None
     try:
         p, _ = curve_fit(model, dts[sel] - tp, d[sel], p0=(min(d[sel][0], -0.1), 12, 0),
-                         bounds=([-20, 0.5, -5], [0, 200, 5]))
+                         bounds=([-Q["amax"], 0.5, -Q["cmax"]], [0, 200, Q["cmax"]]))
     except Exception:
         return None
     return dict(t_peak=tp, A=p[0], tau=p[1], C=p[2])
@@ -193,7 +205,9 @@ def figure(dts, cur, zfits, groups, out, lat_max):
                          "axes.spines.right": False, "legend.frameon": False,
                          "axes.titlelocation": "left", "pdf.fonttype": 42})
     zi = {z: i for i, z in enumerate(ZONES)}
-    q = lambda r: np.nanpercentile(r, [5, 95], axis=0)
+    sg = Q["sign"]                                      # back to the real sign for display
+    q = lambda r: sg * np.nanpercentile(r, [5, 95], axis=0)
+    flip = (lambda a: a.invert_yaxis()) if sg > 0 else (lambda a: None)   # moister always up
     fig = plt.figure(figsize=(7.2, 6.6))
     top = fig.add_gridspec(1, 2, wspace=0.32, left=0.09, right=0.98, top=0.95, bottom=0.56)
     bot = fig.add_gridspec(1, 1, left=0.30, right=0.97, top=0.42, bottom=0.08)
@@ -203,10 +217,10 @@ def figure(dts, cur, zfits, groups, out, lat_max):
     for key, col, ls, mk in (("S", ZCOL[RING], "-", "o"), ("C", "0.4", "--", "s")):
         lo, hi = q(cur[key + "_reps"][:, :, k])
         ax.fill_between(dts, lo, hi, color=col, alpha=0.2, lw=0)
-        ax.plot(dts, cur[key][:, k], ls, marker=mk, color=col, ms=2.4, lw=1.2)
+        ax.plot(dts, sg * cur[key][:, k], ls, marker=mk, color=col, ms=2.4, lw=1.2)
     ax.axvline(0, color="0.6", lw=0.6, ls=":"); ax.axhline(0, color="0.6", lw=0.6)
-    ax.invert_yaxis(); ax.set_xticks(np.arange(-24, 49, 12)); ax.set_xlim(-26, 50)
-    ax.set_xlabel("Hours from storm point (Δt)"); ax.set_ylabel("Clear-sky 6.7 µm BT anomaly (K)")
+    flip(ax); ax.set_xticks(np.arange(-24, 49, 12)); ax.set_xlim(-26, 50)
+    ax.set_xlabel("Hours from storm point (Δt)"); ax.set_ylabel(Q["anom"])
     ax.set_title("0–100 km ring: storm and control")
     ax.legend(handles=[Line2D([], [], color=ZCOL[RING], marker="o", ms=2.4, label="0–100 km, storm"),
                        Line2D([], [], color="0.4", ls="--", marker="s", ms=2.2, label="same place, other day"),
@@ -218,14 +232,14 @@ def figure(dts, cur, zfits, groups, out, lat_max):
     for z in ZONES:
         lo, hi = q(cur["D_reps"][:, :, zi[z]])
         ax.fill_between(dts, lo, hi, color=ZCOL[z], alpha=0.12, lw=0)
-        ax.plot(dts, cur["D"][:, zi[z]], "o", color=ZCOL[z], ms=2.4, label=ZLAB[z])
+        ax.plot(dts, sg * cur["D"][:, zi[z]], "o", color=ZCOL[z], ms=2.4, label=ZLAB[z])
         f = zfits.get(z)
         if z in ("footprint", "0_100km", "100_200km") and f is not None and np.isfinite(f["tau"]):
             tt = np.linspace(0, 48 - f["t_peak"], 100)
-            ax.plot(tt + f["t_peak"], model(tt, f["A"], f["tau"], f["C"]), "-", color=ZCOL[z], lw=1.1)
+            ax.plot(tt + f["t_peak"], sg * model(tt, f["A"], f["tau"], f["C"]), "-", color=ZCOL[z], lw=1.1)
     ax.axhline(0, color="0.6", lw=0.6); ax.axvline(0, color="0.6", lw=0.6, ls=":")
-    ax.invert_yaxis(); ax.set_xticks(np.arange(-24, 49, 12)); ax.set_xlim(-26, 50)
-    ax.set_xlabel("Hours from storm point (Δt)"); ax.set_ylabel("Storm minus control (K)")
+    flip(ax); ax.set_xticks(np.arange(-24, 49, 12)); ax.set_xlim(-26, 50)
+    ax.set_xlabel("Hours from storm point (Δt)"); ax.set_ylabel(Q["diff"])
     ax.set_title("Storm minus control, by zone")
     ax.legend(loc="upper right", handlelength=0.8, labelspacing=0.25, title="lines: exponential fit",
               title_fontsize=7)
@@ -261,7 +275,7 @@ def figure(dts, cur, zfits, groups, out, lat_max):
     ax.set_title(f"Drying time by storm type (|lat| ≤ {lat_max:g}°)")
     ax.text(-0.45, 1.02, "c", transform=ax.transAxes, fontweight="bold", fontsize=10)
     for ext in ("png", "pdf"):
-        fig.savefig(os.path.join(out, f"fig_drying_times.{ext}"), dpi=300, bbox_inches="tight")
+        fig.savefig(os.path.join(out, f"fig_drying_times{Q['suffix']}.{ext}"), dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -277,10 +291,14 @@ def main():
     a.add_argument("--vza-max", type=float, default=65.0,
                    help="largest view zenith angle (deg) for storm and control samples; "
                         "a negative value turns the limit off")
+    a.add_argument("--quantity", choices=["bt", "uth"], default="bt",
+                   help="clear-sky 6.7 um BT (K) or clear-sky UTH (%%RH); moistening is plotted upwards for both")
     a.add_argument("--allow-nearest", action="store_true",
                    help="accept '(nearest)' satellite guesses (files made from GridSat subsets without "
                         "satid_wv); not for results")
     args = a.parse_args()
+    global Q
+    Q = QUANT[args.quantity]
     files = sorted({f for p in args.files for f in (glob.glob(p) or [p])})
     os.makedirs(args.out, exist_ok=True)
 
@@ -300,7 +318,7 @@ def main():
     if "platform_match" in chk:
         rows.append(("storm/control usable at t0, 0-100 km: same satellite (and view angle within --vza-max)",
                      round(float(chk.platform_match.mean()), 3)))
-    pd.DataFrame(rows, columns=["check", "value"]).to_csv(os.path.join(args.out, "checks.csv"), index=False)
+    pd.DataFrame(rows, columns=["check", "value"]).to_csv(os.path.join(args.out, "checks.csv".replace(".csv", Q["suffix"] + ".csv")), index=False)
     print(pd.DataFrame(rows, columns=["check", "value"]).to_string(index=False))
 
     # ---- all selected rows: curves and zone fits
@@ -312,13 +330,17 @@ def main():
             lo, hi = np.nanpercentile(cur[key + "_reps"][:, :, k], [5, 95], axis=0)
             for j, t in enumerate(dts):
                 recs.append(dict(zone=z, dt_hours=t, series={"S": "storm", "C": "control", "D": "storm_minus_control"}[key],
-                                 mean_K=cur[key][j, k], lo5_K=lo[j], hi95_K=hi[j],
+                                 units=Q["unit"], mean=Q["sign"] * cur[key][j, k],
+                                 lo5=Q["sign"] * (lo[j] if Q["sign"] > 0 else hi[j]),
+                                 hi95=Q["sign"] * (hi[j] if Q["sign"] > 0 else lo[j]),
                                  n_rows=int(cur["nS"][j, k])))
-    pd.DataFrame(recs).to_csv(os.path.join(args.out, "curves.csv"), index=False)
+    pd.DataFrame(recs).to_csv(os.path.join(args.out, "curves.csv".replace(".csv", Q["suffix"] + ".csv")), index=False)
     zfits = {z: fit_with_ci(dts, cur["D"][:, k], cur["D_reps"][:, :, k]) for z, k in zi.items()}
     zf = pd.DataFrame(zfits).T
+    zf[["A", "C"]] = Q["sign"] * zf[["A", "C"]].astype(float)
+    zf["units"] = Q["unit"]
     zf.index.name = "zone"
-    zf.to_csv(os.path.join(args.out, "zone_fits.csv"))
+    zf.to_csv(os.path.join(args.out, "zone_fits.csv".replace(".csv", Q["suffix"] + ".csv")))
     print("\nstorm-minus-control fit by zone (tau in hours, 90% interval):")
     print(zf.round(2).to_string())
 
@@ -341,14 +363,15 @@ def main():
         if n >= args.min_rows:
             c = CellBoot(meta.cell.values[sel], aS[sel][:, :, [k]], aC[sel][:, :, [k]], args.nrep, seed=2).curves()
             f = fit_with_ci(dts, c["D"][:, 0], c["D_reps"][:, :, 0])
-            rec.update(peak_K=float(np.nanmin(c["D"][(dts >= 0) & (dts <= 12), 0])), **f)
+            rec.update(peak=float(Q["sign"] * np.nanmin(c["D"][(dts >= 0) & (dts <= 12), 0])), **f)
+            rec["A"] = Q["sign"] * rec["A"]; rec["C"] = Q["sign"] * rec["C"]
         else:
-            rec.update(peak_K=np.nan, t_peak=np.nan, A=np.nan, tau=np.nan, C=np.nan, tau_lo=np.nan, tau_hi=np.nan)
+            rec.update(peak=np.nan, t_peak=np.nan, A=np.nan, tau=np.nan, C=np.nan, tau_lo=np.nan, tau_hi=np.nan)
         out.append(rec)
     groups = pd.DataFrame(out)
-    groups.to_csv(os.path.join(args.out, "group_fits.csv"), index=False)
+    groups.to_csv(os.path.join(args.out, "group_fits.csv".replace(".csv", Q["suffix"] + ".csv")), index=False)
     print("\n0-100 km ring by group:")
-    print(groups[["kind", "label", "n_rows", "n_cells", "peak_K", "tau", "tau_lo", "tau_hi"]].round(2).to_string(index=False))
+    print(groups[["kind", "label", "n_rows", "n_cells", "peak", "tau", "tau_lo", "tau_hi"]].round(2).to_string(index=False))
 
     figure(dts, cur, zfits, groups, args.out, args.lat_max)
     print("\nwrote", args.out)

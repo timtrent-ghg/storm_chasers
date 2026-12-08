@@ -66,6 +66,7 @@ Storm-minus-control composite of the local clear-sky 6.7 um evolution for each z
 exponential fit after the moistening peak (e-folding drying time), bootstrap over
 storms, and the same fit for groups (ocean/land, size, depth, month, satellite).
 Writes checks.csv, curves.csv, zone_fits.csv, group_fits.csv and fig_drying_times.png.
+Add `--quantity uth` for the same analysis in clear-sky UTH (%RH); outputs end in `_uth`.
 Defaults: fp_flag == 0, |lat| <= 30 (`--lat-max`), storm and control from the same satellite,
 view zenith angle <= 65 deg for both (`--vza-max`, negative to turn off).
 
