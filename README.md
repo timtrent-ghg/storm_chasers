@@ -47,6 +47,15 @@ centres, the fixed rings (`*_0_100km` ...), the ellipse and circle summaries
 (`local_*`) and the control file.
 
 
+## Footprint flag
+
+`fp_flag` says how each storm row's GridSat footprint was found:
+0 = pixels with IR < 245 K in the tracked box (standard); 1 = marginal feature, no
+GridSat pixel below 245 K, so the coldest pixels in the box are used, as many as the
+tracked `pixel_count` (converted to 0.07 deg pixels); 2 = none (the CSV row has no box,
+or no valid IR in it); -1 = no GridSat file. `gs_ir_min` / `gs_ir_max` show how cold
+the footprint pixels are. Filter on `fp_flag == 0` for the strict definition.
+
 ## Repository layout
 
 - top level: the pipeline (see above).

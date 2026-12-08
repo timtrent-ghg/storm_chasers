@@ -192,7 +192,8 @@ def footprint_labels(s, LAT, LON, ir, return_flag=False):
     converted to GridSat pixels (x FALLBACK_AREA_RATIO), at least 1.
 
     With return_flag=True also returns fp_flag per storm row:
-      0 standard footprint (IR < COLD), 1 marginal fallback, 2 none (no valid IR in box)."""
+      0 standard footprint (IR < COLD), 1 marginal fallback, 2 none (no tracked box in
+      the CSV row, or no valid IR in it)."""
     ci = np.flatnonzero(np.isfinite(ir) & (ir < COLD))
     label = np.full(ir.shape, -1, dtype=np.int32)
     flag = np.full(len(s), 2, np.int8)

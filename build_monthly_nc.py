@@ -116,7 +116,8 @@ def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, at
                                comment="0: footprint = GridSat IR < 245 K in the tracked box. 1: no such pixel, so "
                                        "the coldest GridSat pixels in the padded tracked box are used, as many as "
                                        "the tracked pixel_count converted to GridSat pixels; gs_ir_min/gs_ir_max "
-                                       "show how warm they are. 2: no valid IR in the box.")
+                                       "show how warm they are. 2: none - the tracking row has no bounding box "
+                                       "(min/max lat/lon missing) or no valid IR in it.")
         elif c in ("gs_npix", "gs_nfrag", "ot_npix"):
             ds[c] = ("obs", col.fillna(-1).astype("int32").values)
             ds[c].attrs["flag_note"] = "-1 = missing"
