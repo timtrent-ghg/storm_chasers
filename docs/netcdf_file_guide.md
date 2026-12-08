@@ -48,7 +48,30 @@ Most variables have only the `obs` dimension. Four groups have more dimensions:
 | `local_` | obs, dt_hours, zone | Local evolution from −24 h to +48 h at the same place |
 | `control_` | obs, dt_hours, zone | The same as `local_`, but on a different day (the control) |
 
-### 2.2 Missing values
+### 2.2 Variable attributes
+
+Each variable has these attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `long_name` | Short description |
+| `units` | Units (`K`, `km`, `degree`, `1` for a fraction or a count) |
+| `source` | `tracking CSV` or `GridSat pipeline` |
+| `source_variable` | The GridSat variable or variables that the software used (refer to the table below) |
+| `pixel_selection` | Only on clear-sky 6.7 µm values. It gives the clear-sky test. |
+
+| `source_variable` | Meaning |
+|---|---|
+| `irwvp` | The value comes from the GridSat 6.7 µm brightness temperature. |
+| `irwin_cdr` | The value comes from the GridSat 11 µm (IR) brightness temperature, or from the footprint. The software makes the footprint from IR. |
+| `irwvp, irwin_cdr` | The value uses both channels, for example 6.7 µm minus IR. |
+| `irwin_cdr, irwvp` | The value uses the clear-sky test. The test uses IR and a valid 6.7 µm value. |
+| `satid_wv, satname, satlon, satlat` | Satellite name or view zenith angle (refer to 4.9). |
+
+Four variables do not come from GridSat data: `has_gridsat`, `motion_dir_deg`,
+`motion_speed_ms` (from the track) and `control_shift_days`.
+
+### 2.3 Missing values
 
 | Data type | Missing value |
 |---|---|
@@ -331,186 +354,186 @@ The table does not include the tracking CSV columns (refer to 4.10). The descrip
 are the `long_name` attributes in the file. Make this table again with
 `python3 docs/make_variable_table.py <file>`.
 
-| Variable | Dimensions | Type | Units | Description |
-|---|---|---|---|---|
-| `gs_npix` | obs | int32 | 1 | number of GridSat pixels in the storm footprint |
-| `gs_area_km2` | obs | float32 | km2 | area of the storm footprint |
-| `fp_flag` | obs | int8 | 1 | how the GridSat footprint was found |
-| `gs_ir_min` | obs | float32 | K | coldest 11 um (IR) brightness temperature in the footprint |
-| `gs_ir_max` | obs | float32 | K | warmest 11 um (IR) brightness temperature in the footprint |
-| `wv_valid_frac` | obs | float32 | 1 | fraction of footprint pixels with a valid 6.7 um value |
-| `wv_platform` | obs | |S20 |  | platform that supplied most valid 6.7 um pixels in the footprint |
-| `wv_platform_frac` | obs | float32 | 1 | fraction of the footprint 6.7 um pixels from wv_platform |
-| `wv_vza` | obs | float32 | degree | median view zenith angle of the footprint 6.7 um pixels, each from its own platform |
-| `wv_min` | obs | float32 | K | 6.7 um brightness temperature in the footprint (all sky):  |
-| `wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the footprint (all sky):  |
-| `wv_p10` | obs | float32 | K | 6.7 um brightness temperature in the footprint (all sky):  |
-| `wv_p50` | obs | float32 | K | 6.7 um brightness temperature in the footprint (all sky):  |
-| `wv_p90` | obs | float32 | K | 6.7 um brightness temperature in the footprint (all sky):  |
-| `wvmir_max` | obs | float32 | K | largest (6.7 um minus 11 um) brightness temperature difference in the footprint |
-| `ot_npix` | obs | int32 | 1 | number of footprint pixels where 6.7 um is warmer than 11 um (overshooting-top signal) |
-| `ot_frac` | obs | float32 | 1 | fraction of valid footprint pixels where 6.7 um is warmer than 11 um |
-| `centroid_lat` | obs | float32 | degrees_north | area-weighted centre of the footprint (on the sphere) |
-| `centroid_lon` | obs | float32 | degrees_east | area-weighted centre of the footprint (on the sphere), 0-360 |
-| `core_wv_wmean` | obs | float32 | K | 6.7 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
-| `core_ir_wmean` | obs | float32 | K | 11 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
-| `core_wv_platform` | obs | |S20 |  | platform that supplied the 6.7 um value of the  pixel |
-| `core_vza` | obs | float32 | degree | view zenith angle of the  pixel from its 6.7 um platform |
-| `centroid_wv_wmean` | obs | float32 | K | 6.7 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
-| `centroid_ir_wmean` | obs | float32 | K | 11 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
-| `centroid_wv_platform` | obs | |S20 |  | platform that supplied the 6.7 um value of the  pixel |
-| `centroid_vza` | obs | float32 | degree | view zenith angle of the  pixel from its 6.7 um platform |
-| `pt_wv_wmean` | obs | float32 | K | 6.7 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
-| `pt_ir_wmean` | obs | float32 | K | 11 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
-| `pt_wv_platform` | obs | |S20 |  | platform that supplied the 6.7 um value of the  pixel |
-| `pt_vza` | obs | float32 | degree | view zenith angle of the  pixel from its 6.7 um platform |
-| `core_lat` | obs | float32 | degrees_north | latitude of the coldest footprint pixel (core) |
-| `core_lon` | obs | float32 | degrees_east | longitude of the coldest footprint pixel (core), 0-360 |
-| `core_offset_km` | obs | float32 | km | distance from the track point to the core |
-| `core3_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 3x3 pixel box about the core: mean |
-| `core3_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 3x3 pixel box about the core: min |
-| `core3_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 3x3 pixel box about the core: std |
-| `core3_ir_mean` | obs | float32 | K | mean 11 um brightness temperature in the 3x3 pixel box about the core |
-| `core5_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 5x5 pixel box about the core: mean |
-| `core5_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 5x5 pixel box about the core: min |
-| `core5_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 5x5 pixel box about the core: std |
-| `core5_ir_mean` | obs | float32 | K | mean 11 um brightness temperature in the 5x5 pixel box about the core |
-| `core7_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 7x7 pixel box about the core: mean |
-| `core7_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 7x7 pixel box about the core: min |
-| `core7_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 7x7 pixel box about the core: std |
-| `core7_ir_mean` | obs | float32 | K | mean 11 um brightness temperature in the 7x7 pixel box about the core |
-| `core9_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 9x9 pixel box about the core: mean |
-| `core9_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 9x9 pixel box about the core: min |
-| `core9_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 9x9 pixel box about the core: std |
-| `core9_ir_mean` | obs | float32 | K | mean 11 um brightness temperature in the 9x9 pixel box about the core |
-| `core11_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 11x11 pixel box about the core: mean |
-| `core11_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 11x11 pixel box about the core: min |
-| `core11_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 11x11 pixel box about the core: std |
-| `core11_ir_mean` | obs | float32 | K | mean 11 um brightness temperature in the 11x11 pixel box about the core |
-| `pt3_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 3x3 pixel box about the track point: mean |
-| `pt3_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 3x3 pixel box about the track point: min |
-| `pt3_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 3x3 pixel box about the track point: std |
-| `pt3_ir_min` | obs | float32 | K | coldest 11 um brightness temperature in the 3x3 pixel box about the track point |
-| `pt3_cold_frac` | obs | float32 | 1 | fraction of the 3x3 box about the track point with 11 um < 245 K |
-| `pt3_in_storm_frac` | obs | float32 | 1 | fraction of the 3x3 box about the track point inside this storm's footprint |
-| `pt5_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 5x5 pixel box about the track point: mean |
-| `pt5_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 5x5 pixel box about the track point: min |
-| `pt5_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 5x5 pixel box about the track point: std |
-| `pt5_ir_min` | obs | float32 | K | coldest 11 um brightness temperature in the 5x5 pixel box about the track point |
-| `pt5_cold_frac` | obs | float32 | 1 | fraction of the 5x5 box about the track point with 11 um < 245 K |
-| `pt5_in_storm_frac` | obs | float32 | 1 | fraction of the 5x5 box about the track point inside this storm's footprint |
-| `pt7_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 7x7 pixel box about the track point: mean |
-| `pt7_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 7x7 pixel box about the track point: min |
-| `pt7_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 7x7 pixel box about the track point: std |
-| `pt7_ir_min` | obs | float32 | K | coldest 11 um brightness temperature in the 7x7 pixel box about the track point |
-| `pt7_cold_frac` | obs | float32 | 1 | fraction of the 7x7 box about the track point with 11 um < 245 K |
-| `pt7_in_storm_frac` | obs | float32 | 1 | fraction of the 7x7 box about the track point inside this storm's footprint |
-| `pt9_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 9x9 pixel box about the track point: mean |
-| `pt9_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 9x9 pixel box about the track point: min |
-| `pt9_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 9x9 pixel box about the track point: std |
-| `pt9_ir_min` | obs | float32 | K | coldest 11 um brightness temperature in the 9x9 pixel box about the track point |
-| `pt9_cold_frac` | obs | float32 | 1 | fraction of the 9x9 box about the track point with 11 um < 245 K |
-| `pt9_in_storm_frac` | obs | float32 | 1 | fraction of the 9x9 box about the track point inside this storm's footprint |
-| `pt11_wv_mean` | obs | float32 | K | 6.7 um brightness temperature in the 11x11 pixel box about the track point: mean |
-| `pt11_wv_min` | obs | float32 | K | 6.7 um brightness temperature in the 11x11 pixel box about the track point: min |
-| `pt11_wv_std` | obs | float32 | K | 6.7 um brightness temperature in the 11x11 pixel box about the track point: std |
-| `pt11_ir_min` | obs | float32 | K | coldest 11 um brightness temperature in the 11x11 pixel box about the track point |
-| `pt11_cold_frac` | obs | float32 | 1 | fraction of the 11x11 box about the track point with 11 um < 245 K |
-| `pt11_in_storm_frac` | obs | float32 | 1 | fraction of the 11x11 box about the track point inside this storm's footprint |
-| `wvbt_0_100km` | obs | float32 | K | median clear-sky 6.7 um brightness temperature, 0-100 km from the footprint edge |
-| `clear_frac_0_100km` | obs | float32 | 1 | clear-sky fraction, 0-100 km from the footprint edge |
-| `wv_platform_0_100km` | obs | |S20 |  | platform that supplied most clear-sky 6.7 um pixels, 0-100 km from the footprint edge |
-| `wv_platform_frac_0_100km` | obs | float32 | 1 | fraction of the clear-sky 6.7 um pixels, 0-100 km from the edge, from wv_platform_0_100km |
-| `vza_0_100km` | obs | float32 | degree | median view zenith angle of the clear-sky 6.7 um pixels, 0-100 km from the footprint edge |
-| `wvbt_100_200km` | obs | float32 | K | median clear-sky 6.7 um brightness temperature, 100-200 km from the footprint edge |
-| `clear_frac_100_200km` | obs | float32 | 1 | clear-sky fraction, 100-200 km from the footprint edge |
-| `wv_platform_100_200km` | obs | |S20 |  | platform that supplied most clear-sky 6.7 um pixels, 100-200 km from the footprint edge |
-| `wv_platform_frac_100_200km` | obs | float32 | 1 | fraction of the clear-sky 6.7 um pixels, 100-200 km from the edge, from wv_platform_100_200km |
-| `vza_100_200km` | obs | float32 | degree | median view zenith angle of the clear-sky 6.7 um pixels, 100-200 km from the footprint edge |
-| `wvbt_200_400km` | obs | float32 | K | median clear-sky 6.7 um brightness temperature, 200-400 km from the footprint edge |
-| `clear_frac_200_400km` | obs | float32 | 1 | clear-sky fraction, 200-400 km from the footprint edge |
-| `wv_platform_200_400km` | obs | |S20 |  | platform that supplied most clear-sky 6.7 um pixels, 200-400 km from the footprint edge |
-| `wv_platform_frac_200_400km` | obs | float32 | 1 | fraction of the clear-sky 6.7 um pixels, 200-400 km from the edge, from wv_platform_200_400km |
-| `vza_200_400km` | obs | float32 | degree | median view zenith angle of the clear-sky 6.7 um pixels, 200-400 km from the footprint edge |
-| `wvbt_400_800km` | obs | float32 | K | median clear-sky 6.7 um brightness temperature, 400-800 km from the footprint edge |
-| `clear_frac_400_800km` | obs | float32 | 1 | clear-sky fraction, 400-800 km from the footprint edge |
-| `wv_platform_400_800km` | obs | |S20 |  | platform that supplied most clear-sky 6.7 um pixels, 400-800 km from the footprint edge |
-| `wv_platform_frac_400_800km` | obs | float32 | 1 | fraction of the clear-sky 6.7 um pixels, 400-800 km from the edge, from wv_platform_400_800km |
-| `vza_400_800km` | obs | float32 | degree | median view zenith angle of the clear-sky 6.7 um pixels, 400-800 km from the footprint edge |
-| `has_gridsat` | obs | float32 | 1 | 1 if a GridSat file exists for this time, else 0 |
-| `gs_centroid_lat` | obs | float32 | degrees_north | mean latitude of the footprint pixels (centre of the fitted ellipse) |
-| `gs_centroid_lon` | obs | float32 | degrees_east | mean longitude of the footprint pixels (centre of the fitted ellipse), 0-360 |
-| `gs_a_km` | obs | float32 | km | semi-major axis of the ellipse fitted to the footprint |
-| `gs_b_km` | obs | float32 | km | semi-minor axis of the ellipse fitted to the footprint |
-| `gs_aspect` | obs | float32 | 1 | gs_a_km / gs_b_km |
-| `gs_orient_deg` | obs | float32 | degree | direction of the ellipse long axis, clockwise from north (0-180) |
-| `gs_solidity` | obs | float32 | 1 | footprint area / area of its convex hull |
-| `gs_nfrag` | obs | int32 | 1 | number of separate (8-connected) parts of the footprint |
-| `core_u_over_a` | obs | float32 | 1 | core position along the ellipse long axis, in units of gs_a_km |
-| `core_v_over_b` | obs | float32 | 1 | core position across the ellipse long axis, in units of gs_b_km |
-| `motion_dir_deg` | obs | float32 | degree | direction of storm motion, clockwise from north (towards) |
-| `motion_speed_ms` | obs | float32 | m s-1 | storm motion speed from the track (centred difference) |
-| `ell_wv_clear_wmean` | obs | float32 | K | clear-sky 6.7 um brightness temperature, ell weighted mean out to 5 storm radii |
-| `ell_wv_clear_mean` | obs | float32 | K | clear-sky 6.7 um brightness temperature, ell plain mean out to 5 storm radii |
-| `ell_wv_clear_median` | obs | float32 | K | clear-sky 6.7 um brightness temperature, ell median out to 5 storm radii |
-| `ell_wv_all_wmean` | obs | float32 | K | all-sky 6.7 um brightness temperature, ell weighted mean out to 5 storm radii |
-| `ell_wv_all_mean` | obs | float32 | K | all-sky 6.7 um brightness temperature, ell plain mean out to 5 storm radii |
-| `ell_clear_frac` | obs | float32 | 1 | clear-sky fraction, ell region out to 5 storm radii |
-| `ell_clear_wfrac` | obs | float32 | 1 | clear-sky fraction, ell weighted, out to 5 storm radii |
-| `ell_wv_platform` | obs | |S20 |  | platform that supplied most ell clear-sky 6.7 um pixels |
-| `ell_wv_platform_frac` | obs | float32 | 1 | fraction of the ell clear-sky 6.7 um pixels from ell_wv_platform |
-| `ell_vza` | obs | float32 | degree | median view zenith angle of the ell clear-sky 6.7 um pixels |
-| `circ_wv_clear_wmean` | obs | float32 | K | clear-sky 6.7 um brightness temperature, circ weighted mean out to 5 storm radii |
-| `circ_wv_clear_mean` | obs | float32 | K | clear-sky 6.7 um brightness temperature, circ plain mean out to 5 storm radii |
-| `circ_wv_clear_median` | obs | float32 | K | clear-sky 6.7 um brightness temperature, circ median out to 5 storm radii |
-| `circ_wv_all_wmean` | obs | float32 | K | all-sky 6.7 um brightness temperature, circ weighted mean out to 5 storm radii |
-| `circ_wv_all_mean` | obs | float32 | K | all-sky 6.7 um brightness temperature, circ plain mean out to 5 storm radii |
-| `circ_clear_frac` | obs | float32 | 1 | clear-sky fraction, circ region out to 5 storm radii |
-| `circ_clear_wfrac` | obs | float32 | 1 | clear-sky fraction, circ weighted, out to 5 storm radii |
-| `circ_wv_platform` | obs | |S20 |  | platform that supplied most circ clear-sky 6.7 um pixels |
-| `circ_wv_platform_frac` | obs | float32 | 1 | fraction of the circ clear-sky 6.7 um pixels from circ_wv_platform |
-| `circ_vza` | obs | float32 | degree | median view zenith angle of the circ clear-sky 6.7 um pixels |
-| `nq_0-1` | obs | int8 | 1 | number of usable motion quarters (0-4) in shell 0-1; -1 = not sampled |
-| `nq_1-1.5` | obs | int8 | 1 | number of usable motion quarters (0-4) in shell 1-1.5; -1 = not sampled |
-| `nq_1.5-2` | obs | int8 | 1 | number of usable motion quarters (0-4) in shell 1.5-2; -1 = not sampled |
-| `nq_2-3` | obs | int8 | 1 | number of usable motion quarters (0-4) in shell 2-3; -1 = not sampled |
-| `nq_3-5` | obs | int8 | 1 | number of usable motion quarters (0-4) in shell 3-5; -1 = not sampled |
-| `qmask_0-1` | obs | int8 | 1 | usable quarters in shell 0-1 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
-| `qmask_1-1.5` | obs | int8 | 1 | usable quarters in shell 1-1.5 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
-| `qmask_1.5-2` | obs | int8 | 1 | usable quarters in shell 1.5-2 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
-| `qmask_2-3` | obs | int8 | 1 | usable quarters in shell 2-3 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
-| `qmask_3-5` | obs | int8 | 1 | usable quarters in shell 3-5 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
-| `prof_n` | obs, centre, ring_k | float32 | 1 | number of valid 6.7 um pixels in the square ring |
-| `prof_wv_mean` | obs, centre, ring_k | float32 | K | mean 6.7 um brightness temperature (all sky) |
-| `prof_wv_std` | obs, centre, ring_k | float32 | K | standard deviation of 6.7 um brightness temperature (all sky) |
-| `prof_ir_mean` | obs, centre, ring_k | float32 | K | mean 11 um brightness temperature |
-| `shell_npix` | obs, shell, sector | float32 | 1 | number of GridSat pixels in the zone |
-| `shell_n_clear` | obs, shell, sector | float32 | 1 | number of clear-sky pixels with valid 6.7 um in the zone |
-| `shell_wv_clear` | obs, shell, sector | float32 | K | median clear-sky 6.7 um brightness temperature in the zone |
-| `shell_wv_platform` | obs, shell, sector | |S24 |  | platform that supplied most clear-sky 6.7 um pixels in the zone |
-| `shell_wv_platform_frac` | obs, shell, sector | float32 | 1 | fraction of the clear-sky 6.7 um pixels from wv_platform |
-| `shell_vza` | obs, shell, sector | float32 | degree | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
-| `shell_wv_allsky` | obs, shell, sector | float32 | K | median all-sky 6.7 um brightness temperature in the zone |
-| `shell_clear_frac` | obs, shell, sector | float32 | 1 | fraction of zone pixels that are clear sky |
-| `shell_cold_frac` | obs, shell, sector | float32 | 1 | fraction of zone pixels with 11 um < 245 K |
-| `shell_other_frac` | obs, shell, sector | float32 | 1 | fraction of zone pixels inside other storms' footprints |
-| `shell_q_usable` | obs, shell, sector | float32 | 1 | 1 = usable quarter, 0 = not usable, missing = sector is not a quarter |
-| `local_wv_clear` | obs, dt_hours, zone | float32 | K | median clear-sky 6.7 um brightness temperature in the zone |
-| `local_wv_platform` | obs, dt_hours, zone | |S24 |  | platform that supplied most clear-sky 6.7 um pixels in the zone |
-| `local_wv_platform_frac` | obs, dt_hours, zone | float32 | 1 | fraction of the clear-sky 6.7 um pixels from wv_platform |
-| `local_vza` | obs, dt_hours, zone | float32 | degree | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
-| `local_wv_allsky` | obs, dt_hours, zone | float32 | K | median all-sky 6.7 um brightness temperature in the zone |
-| `local_clear_frac` | obs, dt_hours, zone | float32 | 1 | fraction of zone pixels that are clear sky |
-| `local_cold_frac` | obs, dt_hours, zone | float32 | 1 | fraction of zone pixels with 11 um < 245 K |
-| `local_self_frac` | obs, dt_hours, zone | float32 | 1 | fraction of zone pixels inside this storm's footprint at that time |
-| `local_other_frac` | obs, dt_hours, zone | float32 | 1 | fraction of zone pixels inside other storms' footprints |
-| `control_shift_days` | obs | int8 | day | control day minus storm day (control sampled at the same clock time) |
-| `control_wv_clear` | obs, dt_hours, zone | float32 | K | median clear-sky 6.7 um brightness temperature in the zone |
-| `control_wv_platform_frac` | obs, dt_hours, zone | float32 | 1 | fraction of the clear-sky 6.7 um pixels from wv_platform |
-| `control_vza` | obs, dt_hours, zone | float32 | degree | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
-| `control_wv_allsky` | obs, dt_hours, zone | float32 | K | median all-sky 6.7 um brightness temperature in the zone |
-| `control_clear_frac` | obs, dt_hours, zone | float32 | 1 | fraction of zone pixels that are clear sky |
-| `control_cold_frac` | obs, dt_hours, zone | float32 | 1 | fraction of zone pixels with 11 um < 245 K |
-| `control_self_frac` | obs, dt_hours, zone | float32 | 1 | fraction of zone pixels inside this storm's footprint at that time |
-| `control_other_frac` | obs, dt_hours, zone | float32 | 1 | fraction of zone pixels inside other storms' footprints |
-| `control_wv_platform` | obs, dt_hours, zone | |S24 |  | platform that supplied most clear-sky 6.7 um pixels in the zone |
+| Variable | Dimensions | Type | Units | GridSat source | Description |
+|---|---|---|---|---|---|
+| `gs_npix` | obs | int32 | 1 | irwin_cdr | number of GridSat pixels in the storm footprint |
+| `gs_area_km2` | obs | float32 | km2 | irwin_cdr | area of the storm footprint |
+| `fp_flag` | obs | int8 | 1 | irwin_cdr | how the GridSat footprint was found |
+| `gs_ir_min` | obs | float32 | K | irwin_cdr | coldest 11 um (IR) brightness temperature in the footprint |
+| `gs_ir_max` | obs | float32 | K | irwin_cdr | warmest 11 um (IR) brightness temperature in the footprint |
+| `wv_valid_frac` | obs | float32 | 1 | irwvp | fraction of footprint pixels with a valid 6.7 um value |
+| `wv_platform` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most valid 6.7 um pixels in the footprint |
+| `wv_platform_frac` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the footprint 6.7 um pixels from wv_platform |
+| `wv_vza` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the footprint 6.7 um pixels, each from its own platform |
+| `wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the footprint (all sky):  |
+| `wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the footprint (all sky):  |
+| `wv_p10` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the footprint (all sky):  |
+| `wv_p50` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the footprint (all sky):  |
+| `wv_p90` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the footprint (all sky):  |
+| `wvmir_max` | obs | float32 | K | irwvp, irwin_cdr | largest (6.7 um minus 11 um) brightness temperature difference in the footprint |
+| `ot_npix` | obs | int32 | 1 | irwvp, irwin_cdr | number of footprint pixels where 6.7 um is warmer than 11 um (overshooting-top signal) |
+| `ot_frac` | obs | float32 | 1 | irwvp, irwin_cdr | fraction of valid footprint pixels where 6.7 um is warmer than 11 um |
+| `centroid_lat` | obs | float32 | degrees_north | irwin_cdr | area-weighted centre of the footprint (on the sphere) |
+| `centroid_lon` | obs | float32 | degrees_east | irwin_cdr | area-weighted centre of the footprint (on the sphere), 0-360 |
+| `core_wv_wmean` | obs | float32 | K | irwvp | 6.7 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
+| `core_ir_wmean` | obs | float32 | K | irwin_cdr | 11 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
+| `core_wv_platform` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied the 6.7 um value of the  pixel |
+| `core_vza` | obs | float32 | degree | satid_wv, satname, satlon, satlat | view zenith angle of the  pixel from its 6.7 um platform |
+| `centroid_wv_wmean` | obs | float32 | K | irwvp | 6.7 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
+| `centroid_ir_wmean` | obs | float32 | K | irwin_cdr | 11 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
+| `centroid_wv_platform` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied the 6.7 um value of the  pixel |
+| `centroid_vza` | obs | float32 | degree | satid_wv, satname, satlon, satlat | view zenith angle of the  pixel from its 6.7 um platform |
+| `pt_wv_wmean` | obs | float32 | K | irwvp | 6.7 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
+| `pt_ir_wmean` | obs | float32 | K | irwin_cdr | 11 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the  |
+| `pt_wv_platform` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied the 6.7 um value of the  pixel |
+| `pt_vza` | obs | float32 | degree | satid_wv, satname, satlon, satlat | view zenith angle of the  pixel from its 6.7 um platform |
+| `core_lat` | obs | float32 | degrees_north | irwin_cdr | latitude of the coldest footprint pixel (core) |
+| `core_lon` | obs | float32 | degrees_east | irwin_cdr | longitude of the coldest footprint pixel (core), 0-360 |
+| `core_offset_km` | obs | float32 | km | irwin_cdr | distance from the track point to the core |
+| `core3_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 3x3 pixel box about the core: mean |
+| `core3_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 3x3 pixel box about the core: min |
+| `core3_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 3x3 pixel box about the core: std |
+| `core3_ir_mean` | obs | float32 | K | irwin_cdr | mean 11 um brightness temperature in the 3x3 pixel box about the core |
+| `core5_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 5x5 pixel box about the core: mean |
+| `core5_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 5x5 pixel box about the core: min |
+| `core5_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 5x5 pixel box about the core: std |
+| `core5_ir_mean` | obs | float32 | K | irwin_cdr | mean 11 um brightness temperature in the 5x5 pixel box about the core |
+| `core7_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 7x7 pixel box about the core: mean |
+| `core7_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 7x7 pixel box about the core: min |
+| `core7_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 7x7 pixel box about the core: std |
+| `core7_ir_mean` | obs | float32 | K | irwin_cdr | mean 11 um brightness temperature in the 7x7 pixel box about the core |
+| `core9_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 9x9 pixel box about the core: mean |
+| `core9_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 9x9 pixel box about the core: min |
+| `core9_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 9x9 pixel box about the core: std |
+| `core9_ir_mean` | obs | float32 | K | irwin_cdr | mean 11 um brightness temperature in the 9x9 pixel box about the core |
+| `core11_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 11x11 pixel box about the core: mean |
+| `core11_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 11x11 pixel box about the core: min |
+| `core11_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 11x11 pixel box about the core: std |
+| `core11_ir_mean` | obs | float32 | K | irwin_cdr | mean 11 um brightness temperature in the 11x11 pixel box about the core |
+| `pt3_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 3x3 pixel box about the track point: mean |
+| `pt3_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 3x3 pixel box about the track point: min |
+| `pt3_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 3x3 pixel box about the track point: std |
+| `pt3_ir_min` | obs | float32 | K | irwin_cdr | coldest 11 um brightness temperature in the 3x3 pixel box about the track point |
+| `pt3_cold_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 3x3 box about the track point with 11 um < 245 K |
+| `pt3_in_storm_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 3x3 box about the track point inside this storm's footprint |
+| `pt5_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 5x5 pixel box about the track point: mean |
+| `pt5_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 5x5 pixel box about the track point: min |
+| `pt5_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 5x5 pixel box about the track point: std |
+| `pt5_ir_min` | obs | float32 | K | irwin_cdr | coldest 11 um brightness temperature in the 5x5 pixel box about the track point |
+| `pt5_cold_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 5x5 box about the track point with 11 um < 245 K |
+| `pt5_in_storm_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 5x5 box about the track point inside this storm's footprint |
+| `pt7_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 7x7 pixel box about the track point: mean |
+| `pt7_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 7x7 pixel box about the track point: min |
+| `pt7_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 7x7 pixel box about the track point: std |
+| `pt7_ir_min` | obs | float32 | K | irwin_cdr | coldest 11 um brightness temperature in the 7x7 pixel box about the track point |
+| `pt7_cold_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 7x7 box about the track point with 11 um < 245 K |
+| `pt7_in_storm_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 7x7 box about the track point inside this storm's footprint |
+| `pt9_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 9x9 pixel box about the track point: mean |
+| `pt9_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 9x9 pixel box about the track point: min |
+| `pt9_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 9x9 pixel box about the track point: std |
+| `pt9_ir_min` | obs | float32 | K | irwin_cdr | coldest 11 um brightness temperature in the 9x9 pixel box about the track point |
+| `pt9_cold_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 9x9 box about the track point with 11 um < 245 K |
+| `pt9_in_storm_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 9x9 box about the track point inside this storm's footprint |
+| `pt11_wv_mean` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 11x11 pixel box about the track point: mean |
+| `pt11_wv_min` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 11x11 pixel box about the track point: min |
+| `pt11_wv_std` | obs | float32 | K | irwvp | 6.7 um brightness temperature in the 11x11 pixel box about the track point: std |
+| `pt11_ir_min` | obs | float32 | K | irwin_cdr | coldest 11 um brightness temperature in the 11x11 pixel box about the track point |
+| `pt11_cold_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 11x11 box about the track point with 11 um < 245 K |
+| `pt11_in_storm_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 11x11 box about the track point inside this storm's footprint |
+| `wvbt_0_100km` | obs | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature, 0-100 km from the footprint edge |
+| `clear_frac_0_100km` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, 0-100 km from the footprint edge |
+| `wv_platform_0_100km` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels, 0-100 km from the footprint edge |
+| `wv_platform_frac_0_100km` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels, 0-100 km from the edge, from wv_platform_0_100km |
+| `vza_0_100km` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, 0-100 km from the footprint edge |
+| `wvbt_100_200km` | obs | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature, 100-200 km from the footprint edge |
+| `clear_frac_100_200km` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, 100-200 km from the footprint edge |
+| `wv_platform_100_200km` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels, 100-200 km from the footprint edge |
+| `wv_platform_frac_100_200km` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels, 100-200 km from the edge, from wv_platform_100_200km |
+| `vza_100_200km` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, 100-200 km from the footprint edge |
+| `wvbt_200_400km` | obs | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature, 200-400 km from the footprint edge |
+| `clear_frac_200_400km` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, 200-400 km from the footprint edge |
+| `wv_platform_200_400km` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels, 200-400 km from the footprint edge |
+| `wv_platform_frac_200_400km` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels, 200-400 km from the edge, from wv_platform_200_400km |
+| `vza_200_400km` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, 200-400 km from the footprint edge |
+| `wvbt_400_800km` | obs | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature, 400-800 km from the footprint edge |
+| `clear_frac_400_800km` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, 400-800 km from the footprint edge |
+| `wv_platform_400_800km` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels, 400-800 km from the footprint edge |
+| `wv_platform_frac_400_800km` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels, 400-800 km from the edge, from wv_platform_400_800km |
+| `vza_400_800km` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, 400-800 km from the footprint edge |
+| `has_gridsat` | obs | float32 | 1 |  | 1 if a GridSat file exists for this time, else 0 |
+| `gs_centroid_lat` | obs | float32 | degrees_north | irwin_cdr | mean latitude of the footprint pixels (centre of the fitted ellipse) |
+| `gs_centroid_lon` | obs | float32 | degrees_east | irwin_cdr | mean longitude of the footprint pixels (centre of the fitted ellipse), 0-360 |
+| `gs_a_km` | obs | float32 | km | irwin_cdr | semi-major axis of the ellipse fitted to the footprint |
+| `gs_b_km` | obs | float32 | km | irwin_cdr | semi-minor axis of the ellipse fitted to the footprint |
+| `gs_aspect` | obs | float32 | 1 | irwin_cdr | gs_a_km / gs_b_km |
+| `gs_orient_deg` | obs | float32 | degree | irwin_cdr | direction of the ellipse long axis, clockwise from north (0-180) |
+| `gs_solidity` | obs | float32 | 1 | irwin_cdr | footprint area / area of its convex hull |
+| `gs_nfrag` | obs | int32 | 1 | irwin_cdr | number of separate (8-connected) parts of the footprint |
+| `core_u_over_a` | obs | float32 | 1 | irwin_cdr | core position along the ellipse long axis, in units of gs_a_km |
+| `core_v_over_b` | obs | float32 | 1 | irwin_cdr | core position across the ellipse long axis, in units of gs_b_km |
+| `motion_dir_deg` | obs | float32 | degree |  | direction of storm motion, clockwise from north (towards) |
+| `motion_speed_ms` | obs | float32 | m s-1 |  | storm motion speed from the track (centred difference) |
+| `ell_wv_clear_wmean` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, ell weighted mean out to 5 storm radii |
+| `ell_wv_clear_mean` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, ell plain mean out to 5 storm radii |
+| `ell_wv_clear_median` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, ell median out to 5 storm radii |
+| `ell_wv_all_wmean` | obs | float32 | K | irwvp | all-sky 6.7 um brightness temperature, ell weighted mean out to 5 storm radii |
+| `ell_wv_all_mean` | obs | float32 | K | irwvp | all-sky 6.7 um brightness temperature, ell plain mean out to 5 storm radii |
+| `ell_clear_frac` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, ell region out to 5 storm radii |
+| `ell_clear_wfrac` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, ell weighted, out to 5 storm radii |
+| `ell_wv_platform` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most ell clear-sky 6.7 um pixels |
+| `ell_wv_platform_frac` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the ell clear-sky 6.7 um pixels from ell_wv_platform |
+| `ell_vza` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the ell clear-sky 6.7 um pixels |
+| `circ_wv_clear_wmean` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, circ weighted mean out to 5 storm radii |
+| `circ_wv_clear_mean` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, circ plain mean out to 5 storm radii |
+| `circ_wv_clear_median` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, circ median out to 5 storm radii |
+| `circ_wv_all_wmean` | obs | float32 | K | irwvp | all-sky 6.7 um brightness temperature, circ weighted mean out to 5 storm radii |
+| `circ_wv_all_mean` | obs | float32 | K | irwvp | all-sky 6.7 um brightness temperature, circ plain mean out to 5 storm radii |
+| `circ_clear_frac` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, circ region out to 5 storm radii |
+| `circ_clear_wfrac` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, circ weighted, out to 5 storm radii |
+| `circ_wv_platform` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most circ clear-sky 6.7 um pixels |
+| `circ_wv_platform_frac` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the circ clear-sky 6.7 um pixels from circ_wv_platform |
+| `circ_vza` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the circ clear-sky 6.7 um pixels |
+| `nq_0-1` | obs | int8 | 1 | irwin_cdr, irwvp | number of usable motion quarters (0-4) in shell 0-1; -1 = not sampled |
+| `nq_1-1.5` | obs | int8 | 1 | irwin_cdr, irwvp | number of usable motion quarters (0-4) in shell 1-1.5; -1 = not sampled |
+| `nq_1.5-2` | obs | int8 | 1 | irwin_cdr, irwvp | number of usable motion quarters (0-4) in shell 1.5-2; -1 = not sampled |
+| `nq_2-3` | obs | int8 | 1 | irwin_cdr, irwvp | number of usable motion quarters (0-4) in shell 2-3; -1 = not sampled |
+| `nq_3-5` | obs | int8 | 1 | irwin_cdr, irwvp | number of usable motion quarters (0-4) in shell 3-5; -1 = not sampled |
+| `qmask_0-1` | obs | int8 | 1 | irwin_cdr, irwvp | usable quarters in shell 0-1 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
+| `qmask_1-1.5` | obs | int8 | 1 | irwin_cdr, irwvp | usable quarters in shell 1-1.5 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
+| `qmask_1.5-2` | obs | int8 | 1 | irwin_cdr, irwvp | usable quarters in shell 1.5-2 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
+| `qmask_2-3` | obs | int8 | 1 | irwin_cdr, irwvp | usable quarters in shell 2-3 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
+| `qmask_3-5` | obs | int8 | 1 | irwin_cdr, irwvp | usable quarters in shell 3-5 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled |
+| `prof_n` | obs, centre, ring_k | float32 | 1 | irwvp | number of valid 6.7 um pixels in the square ring |
+| `prof_wv_mean` | obs, centre, ring_k | float32 | K | irwvp | mean 6.7 um brightness temperature (all sky) |
+| `prof_wv_std` | obs, centre, ring_k | float32 | K | irwvp | standard deviation of 6.7 um brightness temperature (all sky) |
+| `prof_ir_mean` | obs, centre, ring_k | float32 | K | irwin_cdr | mean 11 um brightness temperature |
+| `shell_npix` | obs, shell, sector | float32 | 1 | irwin_cdr | number of GridSat pixels in the zone |
+| `shell_n_clear` | obs, shell, sector | float32 | 1 | irwin_cdr, irwvp | number of clear-sky pixels with valid 6.7 um in the zone |
+| `shell_wv_clear` | obs, shell, sector | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature in the zone |
+| `shell_wv_platform` | obs, shell, sector | |S24 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels in the zone |
+| `shell_wv_platform_frac` | obs, shell, sector | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels from wv_platform |
+| `shell_vza` | obs, shell, sector | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
+| `shell_wv_allsky` | obs, shell, sector | float32 | K | irwvp | median all-sky 6.7 um brightness temperature in the zone |
+| `shell_clear_frac` | obs, shell, sector | float32 | 1 | irwin_cdr, irwvp | fraction of zone pixels that are clear sky |
+| `shell_cold_frac` | obs, shell, sector | float32 | 1 | irwin_cdr | fraction of zone pixels with 11 um < 245 K |
+| `shell_other_frac` | obs, shell, sector | float32 | 1 | irwin_cdr | fraction of zone pixels inside other storms' footprints |
+| `shell_q_usable` | obs, shell, sector | float32 | 1 | irwin_cdr, irwvp | 1 = usable quarter, 0 = not usable, missing = sector is not a quarter |
+| `local_wv_clear` | obs, dt_hours, zone | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature in the zone |
+| `local_wv_platform` | obs, dt_hours, zone | |S24 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels in the zone |
+| `local_wv_platform_frac` | obs, dt_hours, zone | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels from wv_platform |
+| `local_vza` | obs, dt_hours, zone | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
+| `local_wv_allsky` | obs, dt_hours, zone | float32 | K | irwvp | median all-sky 6.7 um brightness temperature in the zone |
+| `local_clear_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr, irwvp | fraction of zone pixels that are clear sky |
+| `local_cold_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr | fraction of zone pixels with 11 um < 245 K |
+| `local_self_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr | fraction of zone pixels inside this storm's footprint at that time |
+| `local_other_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr | fraction of zone pixels inside other storms' footprints |
+| `control_shift_days` | obs | int8 | day |  | control day minus storm day (control sampled at the same clock time) |
+| `control_wv_clear` | obs, dt_hours, zone | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature in the zone |
+| `control_wv_platform_frac` | obs, dt_hours, zone | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels from wv_platform |
+| `control_vza` | obs, dt_hours, zone | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
+| `control_wv_allsky` | obs, dt_hours, zone | float32 | K | irwvp | median all-sky 6.7 um brightness temperature in the zone |
+| `control_clear_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr, irwvp | fraction of zone pixels that are clear sky |
+| `control_cold_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr | fraction of zone pixels with 11 um < 245 K |
+| `control_self_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr | fraction of zone pixels inside this storm's footprint at that time |
+| `control_other_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr | fraction of zone pixels inside other storms' footprints |
+| `control_wv_platform` | obs, dt_hours, zone | |S24 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels in the zone |

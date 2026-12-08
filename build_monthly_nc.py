@@ -121,6 +121,31 @@ def describe(name):
     return {}
 
 
+GS_GEO = "satid_wv, satname, satlon, satlat"
+IR_GEOM = re.compile(r"(gs_npix|gs_area_km2|fp_flag|gs_(centroid_lat|centroid_lon|a_km|b_km|aspect|orient_deg|"
+                     r"solidity|nfrag)|centroid_lat|centroid_lon|core_lat|core_lon|core_offset_km|"
+                     r"core_u_over_a|core_v_over_b|.*cold_frac|.*in_storm_frac|.*self_frac|.*other_frac|.*npix)")
+
+
+def source_variable(name, units=None):
+    """GridSat input variable(s) behind a derived variable, or None."""
+    if "wv_platform" in name or name.endswith("vza") or name.startswith("vza_"):
+        return GS_GEO
+    if name in ("wvmir_max", "ot_npix", "ot_frac"):
+        return "irwvp, irwin_cdr"
+    if re.search(r"(^|_)ir_(min|max|mean|wmean)$", name):
+        return "irwin_cdr"
+    if units == "K" and "wv" in name:
+        return "irwvp"
+    if re.search(r"clear|^nq_|^qmask_|q_usable", name):
+        return "irwin_cdr, irwvp"            # clear sky = IR test + valid 6.7 um
+    if name in ("wv_valid_frac", "prof_n"):
+        return "irwvp"
+    if IR_GEOM.fullmatch(name):
+        return "irwin_cdr"
+    return None
+
+
 def read_csv(path):
     df = pd.read_csv(path, low_memory=False)
     if "datetime" in df:
@@ -226,6 +251,14 @@ def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, at
             enc[v] = {"zlib": True, "complevel": 4, "_FillValue": None}   # keep integers as integers
         elif ds[v].dtype.kind == "S":
             enc[v] = {"zlib": True, "complevel": 4}
+    for v in ds.data_vars:
+        if ds[v].attrs.get("source") != "tracking CSV":
+            sv = source_variable(v, ds[v].attrs.get("units"))
+            if sv:
+                ds[v].attrs["source_variable"] = sv
+            if sv == "irwvp" and "clear" in v or v.startswith("wvbt_"):
+                ds[v].attrs["pixel_selection"] = ("clear-sky pixels only: 5x5 minimum of irwin_cdr >= 260 K "
+                                                  "and a valid irwvp value")
     ds.attrs.update(attrs)
     ds.attrs["month"] = month
     ds.attrs["n_obs"] = len(obs)
