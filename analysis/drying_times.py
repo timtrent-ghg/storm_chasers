@@ -12,6 +12,8 @@ Selection (defaults):
     (as in the September 1995 test), for storm and control separately
   * per zone and time: storm and control 6.7 um from the same satellite, so
     inter-satellite biases cancel; '(nearest)' platform guesses are dropped
+  * per zone and time: median view zenith angle <= --vza-max (65 deg) for both
+    storm and control; 6.7 um BTs from slanted views are biased warm (limb effect)
   * anomaly = value minus the median over -24 to -12 h (baseline); |anomaly| < 15 K
 Uncertainty: bootstrap over storms (cells), not rows, because rows of one storm are
 not independent. Intervals are 5-95 %.
@@ -40,6 +42,7 @@ ZLAB = {"footprint": "footprint", "0_100km": "0–100 km", "100_200km": "100–2
 ZCOL = {"footprint": "#3b0f70", "0_100km": "#8c2981", "100_200km": "#de4968",
         "200_400km": "#fe9f6d", "400_800km": "#b8b8b8"}
 RING = "0_100km"
+VZA_STATS = [0, 0]        # samples with a matched clear-sky value, of which removed by --vza-max
 
 
 # ----------------------------------------------------------------------------- loading
@@ -60,7 +63,7 @@ def anomaly(x, ok):
     return a.astype(np.float32)
 
 
-def load(files, lat_max, allow_nearest=False):
+def load(files, lat_max, allow_nearest=False, vza_max=65.0):
     global BASE
     metas, aS_all, aC_all, checks = [], [], [], []
     for f in files:
@@ -95,6 +98,12 @@ def load(files, lat_max, allow_nearest=False):
             if allow_nearest:                     # old GridSat subsets without satid_wv
                 pS, pC = np.char.replace(pS, " (nearest)", ""), np.char.replace(pC, " (nearest)", "")
             same = (pS == pC) & (pS != "") & ~np.char.endswith(pS, "(nearest)")
+            if vza_max is not None:                    # slanted views are not comparable
+                with np.errstate(invalid="ignore"):
+                    view = (sub.local_vza.values <= vza_max) & (sub.control_vza.values <= vza_max)
+                hasS = np.isfinite(sub.local_wv_clear.values) & same
+                VZA_STATS[0] += int(hasS.sum()); VZA_STATS[1] += int((hasS & ~view).sum())
+                same = same & view
             aS = anomaly(sub.local_wv_clear.values, ok("local") & same)
             aC = anomaly(sub.control_wv_clear.values, ok("control") & same)
             checks[-1] = checks[-1].assign(platform_match=np.nan)
@@ -264,6 +273,9 @@ def main():
     a.add_argument("--lat-max", type=float, default=30.0, help="use storms with |latitude| <= this (deg)")
     a.add_argument("--nrep", type=int, default=300, help="bootstrap repetitions")
     a.add_argument("--min-rows", type=int, default=50, help="smallest group to fit")
+    a.add_argument("--vza-max", type=float, default=65.0,
+                   help="largest view zenith angle (deg) for storm and control samples; "
+                        "a negative value turns the limit off")
     a.add_argument("--allow-nearest", action="store_true",
                    help="accept '(nearest)' satellite guesses (files made from GridSat subsets without "
                         "satid_wv); not for results")
@@ -271,7 +283,8 @@ def main():
     files = sorted({f for p in args.files for f in (glob.glob(p) or [p])})
     os.makedirs(args.out, exist_ok=True)
 
-    meta, aS, aC, dts, chk = load(files, args.lat_max, args.allow_nearest)
+    vmax = None if args.vza_max < 0 else args.vza_max
+    meta, aS, aC, dts, chk = load(files, args.lat_max, args.allow_nearest, vmax)
     zi = {z: i for i, z in enumerate(ZONES)}
 
     # ---- checks
@@ -280,8 +293,11 @@ def main():
     rows += [(f"fp_flag {k}", v) for k, v in chk.fp_flag.value_counts().sort_index().items()]
     rows += [(f"wv_platform '{k or 'none'}'", v) for k, v in chk.platform.value_counts().items()]
     rows += [(f"control_shift_days {k}", v) for k, v in chk["shift"].value_counts().sort_index().items()]
+    if vmax is not None:
+        rows.append((f"matched clear-sky samples removed by vza > {vmax:g} deg",
+                     f"{VZA_STATS[1]} of {VZA_STATS[0]} ({100 * VZA_STATS[1] / max(VZA_STATS[0], 1):.1f}%)"))
     if "platform_match" in chk:
-        rows.append(("storm/control same satellite at t0, 0-100 km (selected rows)",
+        rows.append(("storm/control usable at t0, 0-100 km: same satellite (and view angle within --vza-max)",
                      round(float(chk.platform_match.mean()), 3)))
     pd.DataFrame(rows, columns=["check", "value"]).to_csv(os.path.join(args.out, "checks.csv"), index=False)
     print(pd.DataFrame(rows, columns=["check", "value"]).to_string(index=False))
