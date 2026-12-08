@@ -4,6 +4,9 @@ For every storm row (one storm at one 3-hourly time) whose time has a GridSat fi
   1. Footprint: GridSat pixels with IR < 245 K inside the storm's bounding box,
      each cold pixel given to the nearest storm centroid (stand-in for the tobac
      watershed segmentation, which is not stored in the CSV).
+     Storms with no GridSat pixel colder than 245 K (marginal features) get the
+     coldest pixels in their box instead, sized from the tracked pixel_count, and
+     fp_flag = 1 (0 = standard, 2 = none).
   2. In-footprint 6.7 um statistics and WV - IR (overshooting-top signal).
   3. 3x3 and 5x5 pixel boxes centred on (a) the coldest GridSat pixel in the
      footprint ("core") and (b) the track point itself ("pt").
@@ -35,6 +38,7 @@ BT_MIN_VALID = 160.0  # K; colder IR/WV pixels are isolated bad values (e.g. 117
 PAD = 0.1             # deg, padding on the CSV bounding boxes (0.1 deg source grid)
 KMAX = 5              # square rings k = 0..KMAX (11x11 box)
 D0_KM = 0.07 * 111.32  # softening for 1/(d^2 + d0^2) weights (1 pixel)
+FALLBACK_AREA_RATIO = (0.1 / 0.07) ** 2   # tracked 0.1 deg pixels -> GridSat 0.07 deg pixels
 VZA_MAX = None        # deg, e.g. 45.0 to keep near-nadir views only for clear-sky stats
 R_E, H_GEO = 6371.0, 35786.0
 
@@ -175,18 +179,48 @@ def clear_mask(ir, wv, LAT=None, LON=None, sublons=None):
 
 
 # ----------------------------------------------------------------------------- footprints
-def footprint_labels(s, LAT, LON, ir):
-    """Label image: row index in s of the storm owning each cold pixel, -1 elsewhere.
-    s needs latitude, lon360, min_lat, max_lat, min_lon, max_lon (0-360)."""
+def footprint_labels(s, LAT, LON, ir, return_flag=False):
+    """Label image: row index in s of the storm owning each footprint pixel, -1 elsewhere.
+    s needs latitude, lon360, min_lat, max_lat, min_lon, max_lon (0-360); pixel_count is
+    used for the marginal fallback when present.
+
+    Standard footprint: pixels with IR < COLD inside the storm's padded bounding box,
+    each cold pixel given to the nearest storm centroid.
+    Marginal fallback, for storms left with no pixels (features only just colder than
+    COLD in the tracking data, which GridSat sees a few K warmer): the N coldest
+    unclaimed GridSat pixels in the padded bounding box, N = the tracked pixel_count
+    converted to GridSat pixels (x FALLBACK_AREA_RATIO), at least 1.
+
+    With return_flag=True also returns fp_flag per storm row:
+      0 standard footprint (IR < COLD), 1 marginal fallback, 2 none (no valid IR in box)."""
     ci = np.flatnonzero(np.isfinite(ir) & (ir < COLD))
-    tree = cKDTree(unit_vec(s.latitude.values, s.lon360.values))
-    _, nearest = tree.query(unit_vec(LAT.ravel()[ci], LON.ravel()[ci]))
-    plat, plon = LAT.ravel()[ci], LON.ravel()[ci]
-    inbox = ((plat >= s.min_lat.values[nearest] - PAD) & (plat <= s.max_lat.values[nearest] + PAD) &
-             in_lon_range(plon, (s.min_lon.values[nearest] - PAD) % 360, (s.max_lon.values[nearest] + PAD) % 360))
     label = np.full(ir.shape, -1, dtype=np.int32)
-    label.ravel()[ci[inbox]] = nearest[inbox]
-    return label
+    flag = np.full(len(s), 2, np.int8)
+    if len(ci):
+        tree = cKDTree(unit_vec(s.latitude.values, s.lon360.values))
+        _, nearest = tree.query(unit_vec(LAT.ravel()[ci], LON.ravel()[ci]))
+        plat, plon = LAT.ravel()[ci], LON.ravel()[ci]
+        inbox = ((plat >= s.min_lat.values[nearest] - PAD) & (plat <= s.max_lat.values[nearest] + PAD) &
+                 in_lon_range(plon, (s.min_lon.values[nearest] - PAD) % 360, (s.max_lon.values[nearest] + PAD) % 360))
+        label.ravel()[ci[inbox]] = nearest[inbox]
+        flag[np.unique(nearest[inbox])] = 0
+    lat, lon = LAT[:, 0], LON[0, :]
+    npc = s["pixel_count"].values if "pixel_count" in s else np.ones(len(s))
+    for k in np.flatnonzero(flag != 0):
+        r0, r1 = np.searchsorted(lat, s.min_lat.values[k] - PAD), np.searchsorted(lat, s.max_lat.values[k] + PAD, "right")
+        cols = np.flatnonzero(in_lon_range(lon, (s.min_lon.values[k] - PAD) % 360, (s.max_lon.values[k] + PAD) % 360))
+        if r1 <= r0 or not len(cols):
+            continue
+        sub_ir, sub_lab = ir[r0:r1][:, cols], label[r0:r1][:, cols]
+        cand = np.flatnonzero(np.isfinite(sub_ir).ravel() & (sub_lab.ravel() < 0))
+        if not len(cand):
+            continue
+        n = int(min(len(cand), max(1, round(float(np.nan_to_num(npc[k], nan=1.0)) * FALLBACK_AREA_RATIO))))
+        pick = cand[np.argsort(sub_ir.ravel()[cand], kind="stable")[:n]]
+        pr, pc = np.divmod(pick, len(cols))
+        label[r0 + pr, cols[pc]] = k
+        flag[k] = 1
+    return (label, flag) if return_flag else label
 
 
 def groups(flat_ids, n):
@@ -238,7 +272,7 @@ def process_time(storms, path):
     sat[~np.isfinite(wv)] = -1
     f_sat, f_lat, f_lon = sat.ravel(), LAT.ravel(), LON.ravel()
     s = storms.reset_index(drop=True)
-    label = footprint_labels(s, LAT, LON, ir)
+    label, fp_flag = footprint_labels(s, LAT, LON, ir, return_flag=True)
 
     # distance to nearest storm pixel and its owner (each pixel belongs to one storm)
     _, (iy, ix) = distance_transform_edt(label < 0, return_indices=True)
@@ -265,9 +299,10 @@ def process_time(storms, path):
     rows, profs = [], []
     for k in range(len(s)):
         idx = own[k]
-        r = {"gs_npix": len(idx), "gs_area_km2": float(px_area[idx].sum())}
+        r = {"gs_npix": len(idx), "gs_area_km2": float(px_area[idx].sum()), "fp_flag": int(fp_flag[k])}
         if len(idx):
             r["gs_ir_min"] = float(np.nanmin(f_ir[idx]))
+            r["gs_ir_max"] = float(np.nanmax(f_ir[idx]))
             w = f_wv[idx]
             ok = np.isfinite(w)
             r["wv_valid_frac"] = float(ok.mean())

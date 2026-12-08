@@ -109,6 +109,14 @@ def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, at
         elif c.startswith(("nq_", "qmask_")):
             ds[c] = ("obs", col.fillna(-1).astype("int8").values)     # 0-4 / 0-15; -1 = not sampled
             ds[c].attrs["flag_note"] = "-1 = storm not sampled (no GridSat footprint)"
+        elif c == "fp_flag":
+            ds[c] = ("obs", col.fillna(-1).astype("int8").values)
+            ds[c].attrs.update(flag_values=np.array([-1, 0, 1, 2], np.int8),
+                               flag_meanings="no_gridsat_file standard_ir_lt_245K marginal_coldest_pixels_in_box none",
+                               comment="0: footprint = GridSat IR < 245 K in the tracked box. 1: no such pixel, so "
+                                       "the coldest GridSat pixels in the padded tracked box are used, as many as "
+                                       "the tracked pixel_count converted to GridSat pixels; gs_ir_min/gs_ir_max "
+                                       "show how warm they are. 2: no valid IR in the box.")
         elif c in ("gs_npix", "gs_nfrag", "ot_npix"):
             ds[c] = ("obs", col.fillna(-1).astype("int32").values)
             ds[c].attrs["flag_note"] = "-1 = missing"

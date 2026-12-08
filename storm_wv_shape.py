@@ -62,7 +62,7 @@ def process_time(s, path, motions):
     sat, names, geo = P.load_wv_platform(path, lat, lon)
     sat[~np.isfinite(wv)] = -1
     s = s.reset_index(drop=True)
-    label = P.footprint_labels(s, LAT, LON, ir)
+    label, fp_flag = P.footprint_labels(s, LAT, LON, ir, return_flag=True)
     clear = P.clear_mask(ir, wv, LAT, LON, sub)
     nlon = len(lon)
     flat = label.ravel()
