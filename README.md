@@ -47,6 +47,16 @@ centres, the fixed rings (`*_0_100km` ...), the ellipse and circle summaries
 (`local_*`) and the control file.
 
 
+## First analysis: drying times
+
+    python3 analysis/drying_times.py work_1995/monthly/storms_gridsat_wv_1995-0[1-5].nc --out results_1995_jan-may
+
+Storm-minus-control composite of the local clear-sky 6.7 um evolution for each zone,
+exponential fit after the moistening peak (e-folding drying time), bootstrap over
+storms, and the same fit for groups (ocean/land, size, depth, month, satellite).
+Writes checks.csv, curves.csv, zone_fits.csv, group_fits.csv and fig_drying_times.png.
+Defaults: fp_flag == 0, |lat| <= 30 (`--lat-max`), storm and control from the same satellite.
+
 ## Output file guide
 
 `docs/netcdf_file_guide.md` describes every variable in the monthly netCDF files
