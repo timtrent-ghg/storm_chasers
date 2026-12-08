@@ -29,7 +29,18 @@ Scripts: get_gridsat.py (download), run_year.py (driver), storm_wv_pipeline.py (
 storm_wv_shape.py (shape, shells, quarters, flags), storm_wv_local.py (-24/+48 h evolution),
 storm_wv_control.py (same place, other day), build_monthly_nc.py (monthly netCDF).
 
-No UTH is computed. Every 6.7 um sample carries what is needed to compute it offline:
+Clear-sky UTH is computed per pixel (`wv_uth.py`, FIDUCEO method) and summarised with the
+same statistics as the clear-sky 6.7 um BT: `uth_<ring>`, `ell_/circ_uth_clear_*`,
+`shell_uth_clear`, `local_uth_clear`, `control_uth_clear`. Coefficients come from
+`uth_coef/` (RTTOV 13.1, 57 sensors, view angles 0-70 deg; see `uth_coef/METHOD.md`).
+By default the NOAA-14 HIRS channel-12 coefficients are used for every satellite,
+because GridSat irwvp is intercalibrated towards HIRS. `run_year.py` options:
+
+    --uth-coefs uth_coef/uth_coefficients_lat30.csv   # tropical training (default: lat60)
+    --uth-method own_layer                             # default hirs_layer
+    --uth-reference native                             # each satellite's own channel
+
+Every 6.7 um sample also carries what is needed to recompute UTH offline:
 
 - `*wv*` / `wvbt_*`: 6.7 um brightness temperatures (K), clear-sky where named so.
 - `*wv_platform`: the GridSat satellite that supplied those 6.7 um pixels (from the
@@ -81,7 +92,7 @@ the footprint pixels are. Filter on `fp_flag == 0` for the strict definition.
   drying-time figure. The notebook and `shape_case.py` / `fig_sampling.py` point at the
   test-case files (15 Sep 1995); edit the paths at their top to rerun.
   `uth.py` and `uth_global.py` are early UTH explorations with placeholder coefficients;
-  the pipeline itself no longer computes UTH. `track_gridsat.py` needs tobac.
+  the pipeline now uses `wv_uth.py` and the coefficients in `uth_coef/`. `track_gridsat.py` needs tobac.
 - `figures/output/`: the figures made during development.
 - `test_outputs/sep1995_40storms/`: an end-to-end test run of the current code
   (`run_year.py --months 9 --test-cells 40`) on the 15 Sep 1995 storm subset:

@@ -1,5 +1,5 @@
 
-=== along 2026-12-08 11:11:11
+=== along 2026-12-08 21:00:41
 1995-09-13 12:00:00 1 storms
 1995-09-13 15:00:00 1 storms
 1995-09-13 18:00:00 1 storms
@@ -26,11 +26,11 @@
 1995-09-16 09:00:00 2 storms
 1995-09-16 12:00:00 1 storms
 1995-09-16 15:00:00 1 storms
-wrote /tmp/reltest/work_rel/1995-09/along_profiles.csv
-wrote /tmp/reltest/work_rel/1995-09/along.csv 171 rows; 171 with GridSat
-=== along exit 0 after 58 s
+wrote /tmp/reltest/work_uth_ref/1995-09/along_profiles.csv
+wrote /tmp/reltest/work_uth_ref/1995-09/along.csv 171 rows; 171 with GridSat
+=== along exit 0 after 74 s
 
-=== shape 2026-12-08 11:12:08
+=== shape 2026-12-08 21:01:55
 1995-09-13 12:00:00 1 storms
 1995-09-13 15:00:00 1 storms
 1995-09-13 18:00:00 1 storms
@@ -57,10 +57,32 @@ wrote /tmp/reltest/work_rel/1995-09/along.csv 171 rows; 171 with GridSat
 1995-09-16 09:00:00 2 storms
 1995-09-16 12:00:00 1 storms
 1995-09-16 15:00:00 1 storms
-wrote /tmp/reltest/work_rel/1995-09/sh_shape.csv 163 and /tmp/reltest/work_rel/1995-09/sh_shells.csv
-=== shape exit 0 after 44 s
+wrote /tmp/reltest/work_uth_ref/1995-09/sh_shape.csv 163 and /tmp/reltest/work_uth_ref/1995-09/sh_shells.csv
+=== shape exit 0 after 58 s
 
-=== local 2026-12-08 11:12:52
+=== local 2026-12-08 21:02:53
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 1995-09-13 12:00:00 1 points, 25 times
 1995-09-13 15:00:00 1 points, 25 times
 1995-09-13 18:00:00 1 points, 25 times
@@ -87,10 +109,10 @@ wrote /tmp/reltest/work_rel/1995-09/sh_shape.csv 163 and /tmp/reltest/work_rel/1
 1995-09-16 09:00:00 2 points, 25 times
 1995-09-16 12:00:00 1 points, 25 times
 1995-09-16 15:00:00 1 points, 25 times
-wrote /tmp/reltest/work_rel/1995-09/local.csv 20500 rows and /tmp/reltest/work_rel/1995-09/local.nc {'point': 164, 'dt_hours': 25, 'zone': 5}
-=== local exit 0 after 57 s
+wrote /tmp/reltest/work_uth_ref/1995-09/local.csv 20500 rows and /tmp/reltest/work_uth_ref/1995-09/local.nc {'point': 164, 'dt_hours': 25, 'zone': 5}
+=== local exit 0 after 83 s
 
-=== control 2026-12-08 11:13:49
+=== control 2026-12-08 21:04:16
 zones 1995-09-13 12:00:00 1 shift 4
 zones 1995-09-13 15:00:00 1 shift 4
 zones 1995-09-13 18:00:00 1 shift 4
@@ -151,21 +173,43 @@ sampled 1995-09-15 12:00:00 2
 sampled 1995-09-15 15:00:00 1
 sampled 1995-09-16 12:00:00 1
 sampled 1995-09-16 15:00:00 2
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-16 18:00:00 3
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-16 21:00:00 4
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-17 00:00:00 21
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-17 03:00:00 41
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-17 06:00:00 54
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-17 09:00:00 67
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-17 12:00:00 83
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-17 15:00:00 101
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-17 18:00:00 107
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-17 21:00:00 118
 sampled 1995-09-18 00:00:00 118
 sampled 1995-09-18 03:00:00 118
 sampled 1995-09-18 06:00:00 118
 sampled 1995-09-18 09:00:00 118
 sampled 1995-09-18 12:00:00 118
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-18 15:00:00 118
 sampled 1995-09-18 18:00:00 118
 sampled 1995-09-18 21:00:00 118
@@ -174,7 +218,11 @@ sampled 1995-09-19 03:00:00 118
 sampled 1995-09-19 06:00:00 118
 sampled 1995-09-19 09:00:00 118
 sampled 1995-09-19 12:00:00 118
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-19 15:00:00 117
+/home/claude/storm_chasers/storm_wv_local.py:62: RuntimeWarning: overflow encountered in cast
+  uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
 sampled 1995-09-19 18:00:00 116
 sampled 1995-09-19 21:00:00 115
 sampled 1995-09-20 00:00:00 114
@@ -185,11 +233,11 @@ sampled 1995-09-20 12:00:00 51
 sampled 1995-09-20 15:00:00 35
 sampled 1995-09-20 18:00:00 17
 sampled 1995-09-20 21:00:00 11
-wrote /tmp/reltest/work_rel/1995-09/control.nc {'point': 164, 'dt_hours': 25, 'zone': 5}
-=== control exit 0 after 88 s
+wrote /tmp/reltest/work_uth_ref/1995-09/control.nc {'point': 164, 'dt_hours': 25, 'zone': 5}
+=== control exit 0 after 142 s
 
-=== netcdf 2026-12-08 11:15:16
-/home/claude/storm_chasers/build_monthly_nc.py:91: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+=== netcdf 2026-12-08 21:06:37
+/home/claude/storm_chasers/build_monthly_nc.py:187: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
   obs["obs"] = np.arange(len(obs))
-/tmp/reltest/work_rel/monthly/storms_gridsat_wv_1995-09.nc: 171 obs, 1.3 MB, 225 variables
+/tmp/reltest/work_uth_ref/monthly/storms_gridsat_wv_1995-09.nc: 171 obs, 1.8 MB, 248 variables
 === netcdf exit 0 after 2 s

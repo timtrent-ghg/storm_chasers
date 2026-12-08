@@ -10,12 +10,14 @@ For every storm row (one storm at one 3-hourly time) whose time has a GridSat fi
   2. In-footprint 6.7 um statistics and WV - IR (overshooting-top signal).
   3. 3x3 and 5x5 pixel boxes centred on (a) the coldest GridSat pixel in the
      footprint ("core") and (b) the track point itself ("pt").
-  4. Rings at fixed distances from the storm edge: clear-sky 6.7 um BT, clear fraction.
+  4. Rings at fixed distances from the storm edge: clear-sky 6.7 um BT and UTH
+     (median), clear fraction.
 
 Every 6.7 um sample also records the platform that supplied the 6.7 um pixels
 (GridSat satid_wv: nadir-most satellite) and the view zenith angle from that
-platform, so UTH can be computed offline with platform-specific coefficients.
-No UTH is computed here.
+platform, so UTH can also be recomputed offline with other coefficients. UTH is computed
+here for clear-sky pixels only (wv_uth.py: FIDUCEO method, coefficients by satellite
+and view angle from uth_coef/).
 
 Usage:
   python3 -I storm_wv_pipeline.py <storms.csv> <gridsat_dir> <out.csv>
@@ -28,6 +30,7 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import distance_transform_edt, minimum_filter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wv_uth  # noqa: E402
 
 COLD = 245.0          # K, storm (anvil) threshold, as in the tracking
 CLEAR = 260.0         # K, IR threshold for clear sky (5x5 minimum)
@@ -171,6 +174,19 @@ def platform_summary(sat_vals, lat_vals, lon_vals, names, geo):
     return names[k], float(cnt[k] / len(sat_vals)), float(np.median(v)) if len(v) else np.nan
 
 
+_UTH_WARNED = set()
+
+
+def uth_grid(wv, sat, names, geo, lat, lon):
+    """UTH (%) for every pixel with a 6.7 um value (FIDUCEO method, see wv_uth.py).
+    Use it only where the sky is clear: cloud makes the 6.7 um BT a cloud-top temperature."""
+    miss = [n for n in wv_uth.missing(names) if n not in _UTH_WARNED]
+    if miss:
+        _UTH_WARNED.update(miss)
+        print("UTH: no coefficients for", ", ".join(miss), "- their pixels get no UTH", file=sys.stderr)
+    return wv_uth.uth_grid(wv, sat, names, geo, lat, lon, pixel_vza)
+
+
 def clear_mask(ir, wv, LAT=None, LON=None, sublons=None):
     ok = (minimum_filter(np.nan_to_num(ir, nan=0.0), size=5) >= CLEAR) & np.isfinite(wv)
     if VZA_MAX is not None:
@@ -281,6 +297,7 @@ def process_time(storms, path):
     dist = gc_km(LAT, LON, lat[iy], lon[ix])
     clear = clear_mask(ir, wv, LAT, LON, sublons)
     wv_clear = np.where(clear, wv, np.nan)
+    f_uthc = np.where(clear, uth_grid(wv, sat, names, geo, lat, lon), np.nan).ravel()
 
     f_ir, f_wv, f_wvc, f_dist = ir.ravel(), wv.ravel(), wv_clear.ravel(), dist.ravel()
     own = groups(label.ravel(), len(s))
@@ -357,6 +374,9 @@ def process_time(storms, path):
             u = u[np.isfinite(u)]
             tag = f"{a}_{b}km"
             r[f"wvbt_{tag}"] = float(np.median(u)) if len(u) else np.nan
+            uu = f_uthc[sel]
+            uu = uu[np.isfinite(uu)]
+            r[f"uth_{tag}"] = float(np.median(uu)) if len(uu) else np.nan
             r[f"clear_frac_{tag}"] = float(len(u) / len(sel)) if len(sel) else np.nan
             csel = sel[np.isfinite(f_wvc[sel])]
             nm, fr, vz = platform_summary(f_sat[csel], f_lat[csel], f_lon[csel], names, geo)

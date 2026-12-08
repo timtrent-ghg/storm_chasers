@@ -12,3 +12,8 @@ __pycache__/
 # ...except the small committed test run and figures
 !test_outputs/**
 !figures/output/**
+
+# UTH coefficient work: keep code, notes and the coefficient tables only
+uth_coef/*.npz
+uth_coef/results*/
+!uth_coef/uth_coefficients_*.csv

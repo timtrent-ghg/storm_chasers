@@ -13,9 +13,10 @@ The file contains two types of data:
 - Data from the GridSat-B1 satellite record (NOAA NCEI, version v02r01). The software
   samples the 6.7 µm water vapour channel and the 11 µm infrared (IR) channel at each storm.
 
-The file does not contain upper-tropospheric humidity (UTH). The file gives the 6.7 µm
-brightness temperature, the satellite that supplied each value, and the view zenith angle.
-Use these values to calculate UTH with coefficients for each satellite.
+The file contains upper-tropospheric humidity (UTH) for clear-sky areas (refer to 4.10).
+The file also gives the 6.7 µm brightness temperature, the satellite that supplied each
+value, and the view zenith angle. Use these values to calculate UTH again with different
+coefficients.
 
 ## 2 File structure
 
@@ -258,7 +259,7 @@ The control shows the usual change at that place without this storm.
 Before you compare `local_` with `control_`, examine `other_frac`. Other storms can be
 in the zone at the storm time or at the control time.
 
-### 4.9 Satellite and view angle (for UTH)
+### 4.9 Satellite and view angle
 
 Each 6.7 µm value has three more variables. They have the same name with a different
 ending:
@@ -285,9 +286,47 @@ some years.
 
 If a satellite name ends with "(nearest)", the GridSat input file did not have
 `satid_wv`. In this condition, the software used the nearest satellite. This name can be
-incorrect. Do not use these values for UTH.
+incorrect. If the software used each satellite's own coefficients, it did not calculate
+UTH for these values.
 
-### 4.10 Data from the tracking CSV file
+### 4.10 Upper-tropospheric humidity (UTH)
+
+The software calculates UTH for each clear-sky pixel before it calculates statistics:
+
+UTH (%) = exp(a + b × BT)
+
+BT is the 6.7 µm brightness temperature of the pixel (GridSat `irwvp`). The values of a
+and b change with the view zenith angle of the pixel. The method is the FIDUCEO method
+(Lang et al. 2020). UTH is the mean relative humidity, over liquid water, in a layer of
+the upper troposphere. The global attribute `uth_method` gives the coefficient table and
+the satellite used.
+
+By default, the software uses the coefficients of the HIRS channel 12 on NOAA-14 for all
+satellites. GridSat calibrates `irwvp` to HIRS channel 12. Refer to
+`uth_coef/METHOD.md` for the method and the tests.
+
+| Variable | Meaning |
+|---|---|
+| `uth_A_Bkm` | Median clear-sky UTH in the distance ring (refer to 4.5) |
+| `ell_uth_clear_wmean`, `circ_uth_clear_wmean` | Weighted mean of clear-sky UTH (refer to 4.7) |
+| `ell_uth_clear_mean`, `circ_uth_clear_mean` | Mean of clear-sky UTH without weights |
+| `ell_uth_clear_median`, `circ_uth_clear_median` | Median of clear-sky UTH |
+| `shell_uth_clear` | Median clear-sky UTH in each shell and sector |
+| `local_uth_clear`, `control_uth_clear` | Median clear-sky UTH in each zone and at each time (refer to 4.8) |
+
+Each UTH variable uses the same pixels as the clear-sky BT variable with the same name
+(for example `wvbt_0_100km` and `uth_0_100km`).
+
+Notes:
+
+- The software does not calculate UTH in cloud. In cloud, the 6.7 µm BT is the
+  temperature of the cloud top. Thus the footprint and the pixel boxes have no UTH.
+- UTH can be more than 100 % near storms. Thin cirrus can pass the clear-sky test and
+  make the BT colder. The software does not change these values.
+- The accuracy of one UTH value is approximately 7 %RH (approximately 18 %). The
+  accuracy is better in the tropics (approximately 5 %RH). Refer to `uth_coef/METHOD.md`.
+
+### 4.11 Data from the tracking CSV file
 
 The file contains all columns of the tracking CSV file, without changes. Each column has
 the attribute `source = "tracking CSV"`. The names are:
@@ -322,7 +361,8 @@ Notes:
 | `gridsat` | The GridSat version and channels |
 | `footprint_threshold_K` | 245 K |
 | `clear_sky_threshold_K` | 260 K |
-| `humidity_note` | A statement that the file does not contain UTH |
+| `humidity_note` | How the file gives humidity: clear-sky UTH, and the BT, satellite and view angle |
+| `uth_method` | The UTH formula, the coefficient table and the satellite used for the coefficients |
 | `conventions_note` | The rules for missing values |
 | `created` | Date and time when the software made the file |
 
@@ -344,13 +384,16 @@ one = ds.where(ds.cell == 707077, drop=True)
 # Local evolution of clear-sky 6.7 um in the 0-100 km ring, minus the control
 diff = ds.local_wv_clear.sel(zone="0_100km") - ds.control_wv_clear.sel(zone="0_100km")
 
+# Clear-sky UTH (%) near the storm, and its change from the control
+duth = ds.local_uth_clear.sel(zone="0_100km") - ds.control_uth_clear.sel(zone="0_100km")
+
 # Satellite names are bytes; change them to text
 names = ds.wv_platform.astype(str)
 ```
 
 ## Appendix A Variables made by the software
 
-The table does not include the tracking CSV columns (refer to 4.10). The descriptions
+The table does not include the tracking CSV columns (refer to 4.11). The descriptions
 are the `long_name` attributes in the file. Make this table again with
 `python3 docs/make_variable_table.py <file>`.
 
@@ -441,21 +484,25 @@ are the `long_name` attributes in the file. Make this table again with
 | `pt11_cold_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 11x11 box about the track point with 11 um < 245 K |
 | `pt11_in_storm_frac` | obs | float32 | 1 | irwin_cdr | fraction of the 11x11 box about the track point inside this storm's footprint |
 | `wvbt_0_100km` | obs | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature, 0-100 km from the footprint edge |
+| `uth_0_100km` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | median clear-sky UTH, 0-100 km from the footprint edge |
 | `clear_frac_0_100km` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, 0-100 km from the footprint edge |
 | `wv_platform_0_100km` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels, 0-100 km from the footprint edge |
 | `wv_platform_frac_0_100km` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels, 0-100 km from the edge, from wv_platform_0_100km |
 | `vza_0_100km` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, 0-100 km from the footprint edge |
 | `wvbt_100_200km` | obs | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature, 100-200 km from the footprint edge |
+| `uth_100_200km` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | median clear-sky UTH, 100-200 km from the footprint edge |
 | `clear_frac_100_200km` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, 100-200 km from the footprint edge |
 | `wv_platform_100_200km` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels, 100-200 km from the footprint edge |
 | `wv_platform_frac_100_200km` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels, 100-200 km from the edge, from wv_platform_100_200km |
 | `vza_100_200km` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, 100-200 km from the footprint edge |
 | `wvbt_200_400km` | obs | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature, 200-400 km from the footprint edge |
+| `uth_200_400km` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | median clear-sky UTH, 200-400 km from the footprint edge |
 | `clear_frac_200_400km` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, 200-400 km from the footprint edge |
 | `wv_platform_200_400km` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels, 200-400 km from the footprint edge |
 | `wv_platform_frac_200_400km` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels, 200-400 km from the edge, from wv_platform_200_400km |
 | `vza_200_400km` | obs | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, 200-400 km from the footprint edge |
 | `wvbt_400_800km` | obs | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature, 400-800 km from the footprint edge |
+| `uth_400_800km` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | median clear-sky UTH, 400-800 km from the footprint edge |
 | `clear_frac_400_800km` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, 400-800 km from the footprint edge |
 | `wv_platform_400_800km` | obs | |S20 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels, 400-800 km from the footprint edge |
 | `wv_platform_frac_400_800km` | obs | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels, 400-800 km from the edge, from wv_platform_400_800km |
@@ -476,6 +523,9 @@ are the `long_name` attributes in the file. Make this table again with
 | `ell_wv_clear_wmean` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, ell weighted mean out to 5 storm radii |
 | `ell_wv_clear_mean` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, ell plain mean out to 5 storm radii |
 | `ell_wv_clear_median` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, ell median out to 5 storm radii |
+| `ell_uth_clear_wmean` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | clear-sky UTH, ell weighted mean out to 5 storm radii |
+| `ell_uth_clear_mean` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | clear-sky UTH, ell plain mean out to 5 storm radii |
+| `ell_uth_clear_median` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | clear-sky UTH, ell median out to 5 storm radii |
 | `ell_wv_all_wmean` | obs | float32 | K | irwvp | all-sky 6.7 um brightness temperature, ell weighted mean out to 5 storm radii |
 | `ell_wv_all_mean` | obs | float32 | K | irwvp | all-sky 6.7 um brightness temperature, ell plain mean out to 5 storm radii |
 | `ell_clear_frac` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, ell region out to 5 storm radii |
@@ -486,6 +536,9 @@ are the `long_name` attributes in the file. Make this table again with
 | `circ_wv_clear_wmean` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, circ weighted mean out to 5 storm radii |
 | `circ_wv_clear_mean` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, circ plain mean out to 5 storm radii |
 | `circ_wv_clear_median` | obs | float32 | K | irwvp | clear-sky 6.7 um brightness temperature, circ median out to 5 storm radii |
+| `circ_uth_clear_wmean` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | clear-sky UTH, circ weighted mean out to 5 storm radii |
+| `circ_uth_clear_mean` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | clear-sky UTH, circ plain mean out to 5 storm radii |
+| `circ_uth_clear_median` | obs | float32 | % | irwvp, satid_wv, satname, satlon, satlat | clear-sky UTH, circ median out to 5 storm radii |
 | `circ_wv_all_wmean` | obs | float32 | K | irwvp | all-sky 6.7 um brightness temperature, circ weighted mean out to 5 storm radii |
 | `circ_wv_all_mean` | obs | float32 | K | irwvp | all-sky 6.7 um brightness temperature, circ plain mean out to 5 storm radii |
 | `circ_clear_frac` | obs | float32 | 1 | irwin_cdr, irwvp | clear-sky fraction, circ region out to 5 storm radii |
@@ -510,6 +563,7 @@ are the `long_name` attributes in the file. Make this table again with
 | `shell_npix` | obs, shell, sector | float32 | 1 | irwin_cdr | number of GridSat pixels in the zone |
 | `shell_n_clear` | obs, shell, sector | float32 | 1 | irwin_cdr, irwvp | number of clear-sky pixels with valid 6.7 um in the zone |
 | `shell_wv_clear` | obs, shell, sector | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature in the zone |
+| `shell_uth_clear` | obs, shell, sector | float32 | % | irwvp, satid_wv, satname, satlon, satlat | median clear-sky UTH in the zone |
 | `shell_wv_platform` | obs, shell, sector | |S24 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels in the zone |
 | `shell_wv_platform_frac` | obs, shell, sector | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels from wv_platform |
 | `shell_vza` | obs, shell, sector | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
@@ -519,6 +573,7 @@ are the `long_name` attributes in the file. Make this table again with
 | `shell_other_frac` | obs, shell, sector | float32 | 1 | irwin_cdr | fraction of zone pixels inside other storms' footprints |
 | `shell_q_usable` | obs, shell, sector | float32 | 1 | irwin_cdr, irwvp | 1 = usable quarter, 0 = not usable, missing = sector is not a quarter |
 | `local_wv_clear` | obs, dt_hours, zone | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature in the zone |
+| `local_uth_clear` | obs, dt_hours, zone | float32 | % | irwvp, satid_wv, satname, satlon, satlat | median clear-sky UTH in the zone |
 | `local_wv_platform` | obs, dt_hours, zone | |S24 |  | satid_wv, satname, satlon, satlat | platform that supplied most clear-sky 6.7 um pixels in the zone |
 | `local_wv_platform_frac` | obs, dt_hours, zone | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels from wv_platform |
 | `local_vza` | obs, dt_hours, zone | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
@@ -529,6 +584,7 @@ are the `long_name` attributes in the file. Make this table again with
 | `local_other_frac` | obs, dt_hours, zone | float32 | 1 | irwin_cdr | fraction of zone pixels inside other storms' footprints |
 | `control_shift_days` | obs | int8 | day |  | control day minus storm day (control sampled at the same clock time) |
 | `control_wv_clear` | obs, dt_hours, zone | float32 | K | irwvp | median clear-sky 6.7 um brightness temperature in the zone |
+| `control_uth_clear` | obs, dt_hours, zone | float32 | % | irwvp, satid_wv, satname, satlon, satlat | median clear-sky UTH in the zone |
 | `control_wv_platform_frac` | obs, dt_hours, zone | float32 | 1 | satid_wv, satname, satlon, satlat | fraction of the clear-sky 6.7 um pixels from wv_platform |
 | `control_vza` | obs, dt_hours, zone | float32 | degree | satid_wv, satname, satlon, satlat | median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform |
 | `control_wv_allsky` | obs, dt_hours, zone | float32 | K | irwvp | median all-sky 6.7 um brightness temperature in the zone |

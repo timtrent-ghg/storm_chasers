@@ -156,7 +156,20 @@ def main():
     a.add_argument("--months", type=int, nargs="*", help="only these months (1-12)")
     a.add_argument("--workers", type=int, help="months in parallel (default: from RAM and cores)")
     a.add_argument("--test-cells", type=int, help="only N random tracks per month (testing; same tracks on every rerun)")
+    a.add_argument("--uth-coefs", help="UTH coefficient CSV (default: uth_coef/uth_coefficients_lat60.csv)")
+    a.add_argument("--uth-method", choices=["hirs_layer", "own_layer"], help="UTH layer definition (default hirs_layer)")
+    a.add_argument("--uth-reference", help="sensor whose UTH coefficients are used for every satellite "
+                   "(default NOAA-14, HIRS channel 12); 'native' = each satellite's own channel")
     args = a.parse_args()
+    # UTH settings go to every step through the environment (read by wv_uth.py)
+    if args.uth_coefs:
+        os.environ["STORM_UTH_COEFS"] = os.path.abspath(os.path.expanduser(args.uth_coefs))
+    if args.uth_method:
+        os.environ["STORM_UTH_METHOD"] = args.uth_method
+    if args.uth_reference:
+        os.environ["STORM_UTH_REFERENCE"] = args.uth_reference
+    import wv_uth
+    print("UTH:", wv_uth.describe())
     # absolute paths: each step runs inside its month folder, so relative paths would break
     args.storms, args.gridsat, args.work = (os.path.abspath(os.path.expanduser(x))
                                             for x in (args.storms, args.gridsat, args.work))

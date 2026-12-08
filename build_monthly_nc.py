@@ -18,11 +18,13 @@ Usage:
       --profiles full_wv_profiles.csv --shape full_shape.csv --shells full_shells.csv \
       --local full_local.nc --out monthly/
 """
-import argparse, os, datetime as _dt
+import argparse, os, sys, datetime as _dt
 import re
 import numpy as np
 import pandas as pd
 import xarray as xr
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wv_uth
 
 KEY = ["cell", "datetime"]
 FILL_F = np.float32(np.nan)
@@ -75,6 +77,10 @@ DESCRIBE = [
     (r"motion_speed_ms", "m s-1", "storm motion speed from the track (centred difference)"),
     (r"(ell|circ)_wv_clear_wmean", "K", r"clear-sky 6.7 um brightness temperature, \1 weighted mean out to 5 storm radii"),
     (r"(ell|circ)_wv_clear_mean", "K", r"clear-sky 6.7 um brightness temperature, \1 plain mean out to 5 storm radii"),
+    (r"uth_(\d+)_(\d+)km", "%", r"median clear-sky UTH, \1-\2 km from the footprint edge"),
+    (r"(ell|circ)_uth_clear_wmean", "%", r"clear-sky UTH, \1 weighted mean out to 5 storm radii"),
+    (r"(ell|circ)_uth_clear_mean", "%", r"clear-sky UTH, \1 plain mean out to 5 storm radii"),
+    (r"(ell|circ)_uth_clear_median", "%", r"clear-sky UTH, \1 median out to 5 storm radii"),
     (r"(ell|circ)_wv_clear_median", "K", r"clear-sky 6.7 um brightness temperature, \1 median out to 5 storm radii"),
     (r"(ell|circ)_wv_all_wmean", "K", r"all-sky 6.7 um brightness temperature, \1 weighted mean out to 5 storm radii"),
     (r"(ell|circ)_wv_all_mean", "K", r"all-sky 6.7 um brightness temperature, \1 plain mean out to 5 storm radii"),
@@ -96,6 +102,7 @@ DESCRIBE = [
     (r"G:npix", "1", "number of GridSat pixels in the zone"),
     (r"G:n_clear", "1", "number of clear-sky pixels with valid 6.7 um in the zone"),
     (r"G:wv_clear", "K", "median clear-sky 6.7 um brightness temperature in the zone"),
+    (r"G:uth_clear", "%", "median clear-sky UTH in the zone"),
     (r"G:wv_allsky", "K", "median all-sky 6.7 um brightness temperature in the zone"),
     (r"G:wv_platform_frac", "1", "fraction of the clear-sky 6.7 um pixels from wv_platform"),
     (r"G:wv_platform", None, "platform that supplied most clear-sky 6.7 um pixels in the zone"),
@@ -137,6 +144,8 @@ def source_variable(name, units=None):
         return "irwin_cdr"
     if units == "K" and "wv" in name:
         return "irwvp"
+    if "uth" in name:
+        return "irwvp, satid_wv, satname, satlon, satlat"     # BT and the coefficients of its satellite
     if re.search(r"clear|^nq_|^qmask_|q_usable", name):
         return "irwin_cdr, irwvp"            # clear sky = IR test + valid 6.7 um
     if name in ("wv_valid_frac", "prof_n"):
@@ -218,7 +227,7 @@ def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, at
         ds[f"prof_{v}"] = da.reset_coords(drop=True).reindex(obs=ds.obs).rename(k="ring_k")
     # shells
     for v, da in to_cube(shells, None, ["shell", "sector"],
-                         ["npix", "n_clear", "wv_clear", "wv_platform", "wv_platform_frac", "vza",
+                         ["npix", "n_clear", "wv_clear", "uth_clear", "wv_platform", "wv_platform_frac", "vza",
                           "wv_allsky", "clear_frac", "cold_frac", "other_frac", "q_usable"], idx).items():
         ds[f"shell_{v}"] = da.reset_coords(drop=True).reindex(obs=ds.obs)
     # local evolution and same-place control (point -> obs by cell and t0)
@@ -256,7 +265,8 @@ def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, at
             sv = source_variable(v, ds[v].attrs.get("units"))
             if sv:
                 ds[v].attrs["source_variable"] = sv
-            if sv == "irwvp" and "clear" in v or v.startswith("wvbt_"):
+            if (sv in ("irwvp", "irwvp, satid_wv, satname, satlon, satlat") and ("clear" in v or "uth" in v)) \
+                    or v.startswith("wvbt_"):
                 ds[v].attrs["pixel_selection"] = ("clear-sky pixels only: 5x5 minimum of irwin_cdr >= 260 K "
                                                   "and a valid irwvp value")
     ds.attrs.update(attrs)
@@ -286,9 +296,11 @@ def main():
         "title": "Tracked convective storms with GridSat-B1 6.7 um water vapour sampling",
         "storm_source": os.path.basename(a.storms),
         "gridsat": "GridSat-B1 v02r01 (NOAA NCEI), irwin_cdr and irwvp",
-        "humidity_note": "No UTH is stored. Clear-sky 6.7 um brightness temperatures are given with the "
-                         "platform that supplied them (wv_platform*) and the view zenith angle (vza*), "
-                         "so UTH can be computed offline with platform-specific coefficients.",
+        "humidity_note": "Clear-sky UTH (uth*, %RH over liquid) is computed per pixel before any statistics, "
+                         "with the coefficients of the satellite that supplied the pixel at its view zenith "
+                         "angle. The 6.7 um brightness temperatures, platform (wv_platform*) and view zenith "
+                         "angle (vza*) are kept, so UTH can be recomputed offline with other coefficients.",
+        "uth_method": wv_uth.describe(),
         "footprint_threshold_K": 245.0, "clear_sky_threshold_K": 260.0,
         "created": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
         "conventions_note": "Variables from the tracking CSV keep their original names and values; "

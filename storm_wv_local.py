@@ -4,6 +4,7 @@ For each storm row at time t0 (with a GridSat file), the storm's GridSat footpri
 and rings at fixed distances from its edge are frozen in place. At every GridSat
 time t in [t0 + DT_MIN, t0 + DT_MAX] the script records, per zone:
   wv_clear    median clear-sky 6.7 um BT (K)
+  uth_clear   median clear-sky UTH (%, FIDUCEO method, wv_uth.py)
   wv_platform platform supplying most clear-sky 6.7 um pixels (GridSat satid_wv)
   wv_platform_frac  fraction of those pixels from that platform
   vza         median view zenith angle (deg) of those pixels from their platform
@@ -28,13 +29,14 @@ from scipy.ndimage import distance_transform_edt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import storm_wv_pipeline as P
+import wv_uth
 
 DT_MIN, DT_MAX = -24, 48            # hours
 RINGS_KM = P.RINGS_KM
 ZONES = ["footprint"] + [f"{a}_{b}km" for a, b in RINGS_KM]
 RING_STRIDE = 2                     # subsample ring pixels (every 2nd row/col) for speed
 CACHE_FILES = 26
-CUBE_VARS = ["wv_clear", "wv_platform", "wv_platform_frac", "vza", "wv_allsky",
+CUBE_VARS = ["wv_clear", "uth_clear", "wv_platform", "wv_platform_frac", "vza", "wv_allsky",
              "clear_frac", "cold_frac", "self_frac", "other_frac"]
 
 
@@ -56,8 +58,10 @@ class GridCache:
         cells = cell_of[label].astype(np.int32)                   # cell id per pixel
         sat, names, geo = P.load_wv_platform(self.files[t], lat, lon)
         sat[~np.isfinite(wv)] = -1
-        d = dict(lat=lat, lon=lon, ir=ir.ravel(), wv=wv.ravel(),
-                 clear=P.clear_mask(ir, wv, LAT, LON, sub).ravel(), cells=cells.ravel(),
+        clear = P.clear_mask(ir, wv, LAT, LON, sub)
+        uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan).astype(np.float16)   # half precision: ~0.05 % relative, saves memory in the cache
+        d = dict(lat=lat, lon=lon, ir=ir.ravel(), wv=wv.ravel(), uth=uth.ravel(),
+                 clear=clear.ravel(), cells=cells.ravel(),
                  sat=sat.ravel(), names=names, geo=geo,
                  label=label, s=s_t, shape=ir.shape)
         self.cache[t] = d
@@ -95,15 +99,18 @@ def zones_for_point(g, k, max_km):
 
 def zone_stats(g, idx, cell):
     if len(idx) == 0:
-        return dict(wv_clear=np.nan, wv_platform="", wv_platform_frac=np.nan, vza=np.nan, wv_allsky=np.nan,
+        return dict(wv_clear=np.nan, uth_clear=np.nan, wv_platform="", wv_platform_frac=np.nan, vza=np.nan, wv_allsky=np.nan,
                     clear_frac=np.nan, cold_frac=np.nan, self_frac=np.nan, other_frac=np.nan)
     w, ir, cl, c = g["wv"][idx], g["ir"][idx], g["clear"][idx], g["cells"][idx]
     wc = w[cl]
     ii = idx[cl]
+    uc = g["uth"][ii].astype(np.float32)
+    uc = uc[np.isfinite(uc)]
     nl = len(g["lon"])
     nm, fr, vz = P.platform_summary(g["sat"][ii], g["lat"][ii // nl], g["lon"][ii % nl], g["names"], g["geo"])
     return dict(
         wv_clear=float(np.median(wc)) if len(wc) else np.nan,
+        uth_clear=float(np.median(uc)) if len(uc) else np.nan,
         wv_platform=nm, wv_platform_frac=fr, vza=vz,
         wv_allsky=float(np.nanmedian(w)) if np.isfinite(w).any() else np.nan,
         clear_frac=float(cl.mean()),
@@ -145,7 +152,7 @@ def main(csv, gdir, prefix, cells=None):
                     recs.append(r)
         print(t0, len(pts), "points,", len(window), "times")
     df = pd.DataFrame(recs)
-    cols = ["cell", "t0", "dt_hours", "time", "zone", "npix", "wv_clear", "wv_platform", "wv_platform_frac",
+    cols = ["cell", "t0", "dt_hours", "time", "zone", "npix", "wv_clear", "uth_clear", "wv_platform", "wv_platform_frac",
             "vza", "wv_allsky", "clear_frac", "cold_frac", "self_frac", "other_frac"]
     df = df[cols].sort_values(["cell", "t0", "zone", "dt_hours"])
     df.to_csv(f"{prefix}.csv", index=False)
@@ -159,6 +166,7 @@ def main(csv, gdir, prefix, cells=None):
     meta = df.drop_duplicates("point").set_index("point")[["cell", "t0"]].to_xarray()
     cube = cube.assign_coords(cell=meta.cell, t0=meta.t0)
     cube.wv_clear.attrs.update(units="K", long_name="median clear-sky 6.7 um BT")
+    cube.uth_clear.attrs.update(units="%", long_name="median clear-sky UTH", method=wv_uth.describe())
     cube.wv_platform.attrs.update(long_name="platform supplying most clear-sky 6.7 um pixels (GridSat satid_wv)")
     cube.vza.attrs.update(units="degree", long_name="median view zenith angle of the clear-sky 6.7 um pixels")
     cube.attrs.update(description="Eulerian 6.7 um evolution in zones fixed at each storm point's t0 geography")

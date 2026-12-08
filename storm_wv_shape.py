@@ -14,7 +14,7 @@ For each storm row with a GridSat footprint:
 Outputs:
   <prefix>_shape.csv     one row per storm row: shape metrics + motion
   <prefix>_shells.csv    one row per storm row x shell x sector: clear-sky and
-                         all-sky 6.7 um BT, platform supplying the clear-sky 6.7 um pixels
+                         all-sky 6.7 um BT, clear-sky UTH (median), platform supplying the clear-sky 6.7 um pixels
                          (dominant name, its fraction) and their median view zenith angle,
                          clear fraction, other-storm fraction
 
@@ -64,6 +64,7 @@ def process_time(s, path, motions):
     s = s.reset_index(drop=True)
     label, fp_flag = P.footprint_labels(s, LAT, LON, ir, return_flag=True)
     clear = P.clear_mask(ir, wv, LAT, LON, sub)
+    uth = np.where(clear, P.uth_grid(wv, sat, names, geo, lat, lon), np.nan)   # clear-sky UTH (%)
     nlon = len(lon)
     flat = label.ravel()
     order = np.argsort(flat, kind="stable"); srt = flat[order]
@@ -125,6 +126,7 @@ def process_time(s, path, motions):
         lab_c = label[np.ix_(rows, cols)]
         wv_c, ir_c, cl_c = wv[np.ix_(rows, cols)], ir[np.ix_(rows, cols)], clear[np.ix_(rows, cols)]
         sat_c = sat[np.ix_(rows, cols)]
+        uth_c = uth[np.ix_(rows, cols)]
         lat_c = np.broadcast_to(lat[rows][:, None], sat_c.shape)
         lon_c = np.broadcast_to(lon[cols][None, :], sat_c.shape)
         if np.isfinite(mdir):
@@ -146,6 +148,10 @@ def process_time(s, path, motions):
             summ[f"{tag}_wv_clear_wmean"] = float((w[zc] * wv_c[zc]).sum() / w[zc].sum()) if zc.any() else np.nan
             summ[f"{tag}_wv_clear_mean"] = float(wv_c[zc].mean()) if zc.any() else np.nan
             summ[f"{tag}_wv_clear_median"] = float(np.median(wv_c[zc])) if zc.any() else np.nan
+            zu = zc & np.isfinite(uth_c)
+            summ[f"{tag}_uth_clear_wmean"] = float((w[zu] * uth_c[zu]).sum() / w[zu].sum()) if zu.any() else np.nan
+            summ[f"{tag}_uth_clear_mean"] = float(uth_c[zu].mean()) if zu.any() else np.nan
+            summ[f"{tag}_uth_clear_median"] = float(np.median(uth_c[zu])) if zu.any() else np.nan
             summ[f"{tag}_wv_all_wmean"] = float((w[za] * wv_c[za]).sum() / w[za].sum()) if za.any() else np.nan
             summ[f"{tag}_wv_all_mean"] = float(wv_c[za].mean()) if za.any() else np.nan
             summ[f"{tag}_clear_frac"] = float(cl_c[zone].mean()) if zone.any() else np.nan
@@ -170,11 +176,14 @@ def process_time(s, path, motions):
                     continue
                 zcl = z & cl_c
                 wcl = wv_c[zcl]
+                ucl = uth_c[zcl]
+                ucl = ucl[np.isfinite(ucl)]
                 wall = wv_c[z]
                 nm, fr, vz = P.platform_summary(sat_c[zcl], lat_c[zcl], lon_c[zcl], names, geo)
                 shell_rows.append(dict(
                     cell=cell, datetime=t, shell=f"{r0}-{r1}", sector=sector_name(sname), npix=n,
                     wv_clear=float(np.median(wcl)) if len(wcl) else np.nan,
+                    uth_clear=float(np.median(ucl)) if len(ucl) else np.nan,
                     wv_platform=nm, wv_platform_frac=fr, vza=vz,
                     wv_allsky=float(np.nanmedian(wall)) if np.isfinite(wall).any() else np.nan,
                     clear_frac=float(cl_c[z].mean()),
