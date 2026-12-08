@@ -47,6 +47,12 @@ centres, the fixed rings (`*_0_100km` ...), the ellipse and circle summaries
 (`local_*`) and the control file.
 
 
+## Output file guide
+
+`docs/netcdf_file_guide.md` describes every variable in the monthly netCDF files
+(written in ASD-STE100 Simplified Technical English, for readers without the code).
+`test_outputs/sep1995_40storms/monthly/storms_gridsat_wv_1995-09.nc` is an example file.
+
 ## Footprint flag
 
 `fp_flag` says how each storm row's GridSat footprint was found:

@@ -9,6 +9,7 @@ Contents of each file (all variables share the `obs` dimension):
   * ring profiles      (obs, centre, ring_k)                        [storm_wv_pipeline.py]
   * shell sampling     (obs, shell, sector)                         [storm_wv_shape.py]
   * local evolution    (obs, dt_hours, zone)                        [storm_wv_local.py]
+  * control            (obs, dt_hours, zone), same place 3-5 days away [storm_wv_control.py]
 
 A month's file holds the storm observations whose time falls in that month.
 
@@ -18,6 +19,7 @@ Usage:
       --local full_local.nc --out monthly/
 """
 import argparse, os, datetime as _dt
+import re
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -25,37 +27,97 @@ import xarray as xr
 KEY = ["cell", "datetime"]
 FILL_F = np.float32(np.nan)
 
-UNITS = {  # units / descriptions for the main derived variables (by prefix or exact name)
-    "wv_": ("K", "6.7 um brightness temperature"),
-    "wvbt_": ("K", "median clear-sky 6.7 um brightness temperature in ring"),
-    "vza": ("degree", "view zenith angle of the 6.7 um pixels from the platform that supplied them"),
-    "wv_vza": ("degree", "median view zenith angle of the footprint 6.7 um pixels"),
-    "wv_platform": ("1", "platform supplying the 6.7 um pixels (GridSat satid_wv, nadir-most)"),
-    "wv_platform_frac": ("1", "fraction of the pixels supplied by wv_platform"),
-    "gs_area_km2": ("km2", "GridSat footprint area (IR < 245 K)"),
-    "gs_ir_min": ("K", "minimum IR brightness temperature in GridSat footprint"),
-    "gs_a_km": ("km", "footprint ellipse semi-major axis"),
-    "gs_b_km": ("km", "footprint ellipse semi-minor axis"),
-    "gs_orient_deg": ("degree", "long-axis orientation, clockwise from north (0-180)"),
-    "vza_deg": ("degree", "satellite view zenith angle at the track point"),
-    "core_offset_km": ("km", "distance from track point to coldest footprint pixel"),
-    "motion_dir_deg": ("degree", "storm motion direction, clockwise from north"),
-    "motion_speed_ms": ("m s-1", "storm motion speed from the track"),
-    "nq_": ("1", "number of usable motion quarters (0-4) in shell"),
-    "qmask_": ("1", "usable quarters as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right"),
-}
+SIZE = r"(3|5|7|9|11)"
+# (regex on the variable name, units, long_name); first match wins. Names in the
+# prof_/shell_/local_/control_ groups are matched without their prefix.
+DESCRIBE = [
+    (r"gs_npix", "1", "number of GridSat pixels in the storm footprint"),
+    (r"gs_area_km2", "km2", "area of the storm footprint"),
+    (r"gs_ir_min", "K", "coldest 11 um (IR) brightness temperature in the footprint"),
+    (r"gs_ir_max", "K", "warmest 11 um (IR) brightness temperature in the footprint"),
+    (r"wv_valid_frac", "1", "fraction of footprint pixels with a valid 6.7 um value"),
+    (r"wv_(min|mean|p10|p50|p90)", "K", "6.7 um brightness temperature in the footprint (all sky): \1"),
+    (r"wvmir_max", "K", "largest (6.7 um minus 11 um) brightness temperature difference in the footprint"),
+    (r"ot_npix", "1", "number of footprint pixels where 6.7 um is warmer than 11 um (overshooting-top signal)"),
+    (r"ot_frac", "1", "fraction of valid footprint pixels where 6.7 um is warmer than 11 um"),
+    (r"centroid_lat", "degrees_north", "area-weighted centre of the footprint (on the sphere)"),
+    (r"centroid_lon", "degrees_east", "area-weighted centre of the footprint (on the sphere), 0-360"),
+    (r"(core|centroid|pt)_wv_wmean", "K", "6.7 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the \1"),
+    (r"(core|centroid|pt)_ir_wmean", "K", "11 um brightness temperature, 1/(d^2+d0^2) weighted mean over the 11x11 box about the \1"),
+    (r"(core|centroid|pt)_vza", "degree", "view zenith angle of the \1 pixel from its 6.7 um platform"),
+    (r"(core|centroid|pt)_wv_platform", None, "platform that supplied the 6.7 um value of the \1 pixel"),
+    (r"core_lat", "degrees_north", "latitude of the coldest footprint pixel (core)"),
+    (r"core_lon", "degrees_east", "longitude of the coldest footprint pixel (core), 0-360"),
+    (r"core_offset_km", "km", "distance from the track point to the core"),
+    (r"core" + SIZE + r"_wv_(mean|min|std)", "K", r"6.7 um brightness temperature in the \1x\1 pixel box about the core: \2"),
+    (r"core" + SIZE + r"_ir_mean", "K", r"mean 11 um brightness temperature in the \1x\1 pixel box about the core"),
+    (r"pt" + SIZE + r"_wv_(mean|min|std)", "K", r"6.7 um brightness temperature in the \1x\1 pixel box about the track point: \2"),
+    (r"pt" + SIZE + r"_ir_min", "K", r"coldest 11 um brightness temperature in the \1x\1 pixel box about the track point"),
+    (r"pt" + SIZE + r"_cold_frac", "1", r"fraction of the \1x\1 box about the track point with 11 um < 245 K"),
+    (r"pt" + SIZE + r"_in_storm_frac", "1", r"fraction of the \1x\1 box about the track point inside this storm's footprint"),
+    (r"wvbt_(\d+)_(\d+)km", "K", r"median clear-sky 6.7 um brightness temperature, \1-\2 km from the footprint edge"),
+    (r"clear_frac_(\d+)_(\d+)km", "1", r"clear-sky fraction, \1-\2 km from the footprint edge"),
+    (r"wv_platform_frac_(\d+)_(\d+)km", "1", r"fraction of the clear-sky 6.7 um pixels, \1-\2 km from the edge, from wv_platform_\1_\2km"),
+    (r"wv_platform_(\d+)_(\d+)km", None, r"platform that supplied most clear-sky 6.7 um pixels, \1-\2 km from the footprint edge"),
+    (r"vza_(\d+)_(\d+)km", "degree", r"median view zenith angle of the clear-sky 6.7 um pixels, \1-\2 km from the footprint edge"),
+    (r"has_gridsat", "1", "1 if a GridSat file exists for this time, else 0"),
+    (r"gs_centroid_lat", "degrees_north", "mean latitude of the footprint pixels (centre of the fitted ellipse)"),
+    (r"gs_centroid_lon", "degrees_east", "mean longitude of the footprint pixels (centre of the fitted ellipse), 0-360"),
+    (r"gs_a_km", "km", "semi-major axis of the ellipse fitted to the footprint"),
+    (r"gs_b_km", "km", "semi-minor axis of the ellipse fitted to the footprint"),
+    (r"gs_aspect", "1", "gs_a_km / gs_b_km"),
+    (r"gs_orient_deg", "degree", "direction of the ellipse long axis, clockwise from north (0-180)"),
+    (r"gs_solidity", "1", "footprint area / area of its convex hull"),
+    (r"gs_nfrag", "1", "number of separate (8-connected) parts of the footprint"),
+    (r"core_u_over_a", "1", "core position along the ellipse long axis, in units of gs_a_km"),
+    (r"core_v_over_b", "1", "core position across the ellipse long axis, in units of gs_b_km"),
+    (r"motion_dir_deg", "degree", "direction of storm motion, clockwise from north (towards)"),
+    (r"motion_speed_ms", "m s-1", "storm motion speed from the track (centred difference)"),
+    (r"(ell|circ)_wv_clear_wmean", "K", r"clear-sky 6.7 um brightness temperature, \1 weighted mean out to 5 storm radii"),
+    (r"(ell|circ)_wv_clear_mean", "K", r"clear-sky 6.7 um brightness temperature, \1 plain mean out to 5 storm radii"),
+    (r"(ell|circ)_wv_clear_median", "K", r"clear-sky 6.7 um brightness temperature, \1 median out to 5 storm radii"),
+    (r"(ell|circ)_wv_all_wmean", "K", r"all-sky 6.7 um brightness temperature, \1 weighted mean out to 5 storm radii"),
+    (r"(ell|circ)_wv_all_mean", "K", r"all-sky 6.7 um brightness temperature, \1 plain mean out to 5 storm radii"),
+    (r"(ell|circ)_clear_frac", "1", r"clear-sky fraction, \1 region out to 5 storm radii"),
+    (r"(ell|circ)_clear_wfrac", "1", r"clear-sky fraction, \1 weighted, out to 5 storm radii"),
+    (r"(ell|circ)_wv_platform_frac", "1", r"fraction of the \1 clear-sky 6.7 um pixels from \1_wv_platform"),
+    (r"(ell|circ)_wv_platform", None, r"platform that supplied most \1 clear-sky 6.7 um pixels"),
+    (r"(ell|circ)_vza", "degree", r"median view zenith angle of the \1 clear-sky 6.7 um pixels"),
+    (r"wv_platform", None, "platform that supplied most valid 6.7 um pixels in the footprint"),
+    (r"wv_platform_frac", "1", "fraction of the footprint 6.7 um pixels from wv_platform"),
+    (r"wv_vza", "degree", "median view zenith angle of the footprint 6.7 um pixels, each from its own platform"),
+    (r"nq_(.+)", "1", r"number of usable motion quarters (0-4) in shell \1; -1 = not sampled"),
+    (r"qmask_(.+)", "1", r"usable quarters in shell \1 as bits: 1 front_left, 2 front_right, 4 rear_left, 8 rear_right; -1 = not sampled"),
+    # grouped variables (prefix removed)
+    (r"G:n", "1", "number of valid 6.7 um pixels in the square ring"),
+    (r"G:wv_mean", "K", "mean 6.7 um brightness temperature (all sky)"),
+    (r"G:wv_std", "K", "standard deviation of 6.7 um brightness temperature (all sky)"),
+    (r"G:ir_mean", "K", "mean 11 um brightness temperature"),
+    (r"G:npix", "1", "number of GridSat pixels in the zone"),
+    (r"G:n_clear", "1", "number of clear-sky pixels with valid 6.7 um in the zone"),
+    (r"G:wv_clear", "K", "median clear-sky 6.7 um brightness temperature in the zone"),
+    (r"G:wv_allsky", "K", "median all-sky 6.7 um brightness temperature in the zone"),
+    (r"G:wv_platform_frac", "1", "fraction of the clear-sky 6.7 um pixels from wv_platform"),
+    (r"G:wv_platform", None, "platform that supplied most clear-sky 6.7 um pixels in the zone"),
+    (r"G:vza", "degree", "median view zenith angle of the clear-sky 6.7 um pixels, each from its own platform"),
+    (r"G:wv_vza", "degree", "median view zenith angle of the footprint 6.7 um pixels"),
+    (r"G:clear_frac", "1", "fraction of zone pixels that are clear sky"),
+    (r"G:cold_frac", "1", "fraction of zone pixels with 11 um < 245 K"),
+    (r"G:self_frac", "1", "fraction of zone pixels inside this storm's footprint at that time"),
+    (r"G:other_frac", "1", "fraction of zone pixels inside other storms' footprints"),
+    (r"G:q_usable", "1", "1 = usable quarter, 0 = not usable, missing = sector is not a quarter"),
+    (r"G:shift_days", "day", "control day minus storm day (control sampled at the same clock time)"),
+]
 
 
 def describe(name):
-    if name.endswith("_vza") or name.startswith("vza_"):
-        return {"units": "degree", "long_name": "view zenith angle of the 6.7 um pixels from their platform"}
-    if "wv_platform_frac" in name:
-        return {"units": "1", "long_name": "fraction of the 6.7 um pixels from the named platform"}
-    if "wv_platform" in name:
-        return {"long_name": "platform supplying the 6.7 um pixels (GridSat satid_wv, nadir-most)"}
-    for k, (u, d) in UNITS.items():
-        if name == k or (k.endswith("_") and name.startswith(k)):
-            return {"units": u, "long_name": d}
+    for pat, units, text in DESCRIBE:
+        m = re.fullmatch(pat, name)
+        if m:
+            out = {"long_name": m.expand(text)}
+            if units is not None:
+                out["units"] = units
+            return out
     return {}
 
 
@@ -86,7 +148,7 @@ def to_cube(long, index_cols, dims, values, obs_index):
     return {v: cube[v] for v in values}
 
 
-def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, attrs):
+def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, attrs, control=None):
     obs = obs.sort_values(KEY).reset_index(drop=True)
     obs["obs"] = np.arange(len(obs))
     idx = obs[KEY + ["obs"]]
@@ -111,7 +173,8 @@ def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, at
             ds[c].attrs["flag_note"] = "-1 = storm not sampled (no GridSat footprint)"
         elif c == "fp_flag":
             ds[c] = ("obs", col.fillna(-1).astype("int8").values)
-            ds[c].attrs.update(flag_values=np.array([-1, 0, 1, 2], np.int8),
+            ds[c].attrs.update(long_name="how the GridSat footprint was found", units="1",
+                               flag_values=np.array([-1, 0, 1, 2], np.int8),
                                flag_meanings="no_gridsat_file standard_ir_lt_245K marginal_coldest_pixels_in_box none",
                                comment="0: footprint = GridSat IR < 245 K in the tracked box. 1: no such pixel, so "
                                        "the coldest GridSat pixels in the padded tracked box are used, as many as "
@@ -133,24 +196,30 @@ def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, at
                          ["npix", "n_clear", "wv_clear", "wv_platform", "wv_platform_frac", "vza",
                           "wv_allsky", "clear_frac", "cold_frac", "other_frac", "q_usable"], idx).items():
         ds[f"shell_{v}"] = da.reset_coords(drop=True).reindex(obs=ds.obs)
-    # local evolution
-    if local is not None:
-        pts = pd.DataFrame({"cell": local.cell.values.astype(int),
-                            "datetime": pd.to_datetime(local.t0.values), "pi": np.arange(local.sizes["point"])})
+    # local evolution and same-place control (point -> obs by cell and t0)
+    for prefix, cube in (("local", local), ("control", control)):
+        if cube is None:
+            continue
+        pts = pd.DataFrame({"cell": cube.cell.values.astype(int),
+                            "datetime": pd.to_datetime(cube.t0.values), "pi": np.arange(cube.sizes["point"])})
         m = pts.merge(idx, on=KEY, how="inner")
         if len(m):
-            sub = (local.reset_coords(drop=True).isel(point=m.pi.values)
-                   .assign_coords(point=m.obs.values).rename(point="obs"))
+            sub = cube.isel(point=m.pi.values)
+            if "shift_days" in sub.coords:
+                sd = pd.Series(sub.shift_days.values.astype(int), index=m.obs.values)
+                ds[f"{prefix}_shift_days"] = ("obs", sd.reindex(ds.obs.values).fillna(-99).astype("int8").values)
+                ds[f"{prefix}_shift_days"].attrs.update(describe("G:shift_days"), flag_note="-99 = no control sample")
+            sub = sub.reset_coords(drop=True).assign_coords(point=m.obs.values).rename(point="obs")
             for v in sub.data_vars:
-                ds[f"local_{v}"] = sub[v].reindex(obs=ds.obs)
+                ds[f"{prefix}_{v}"] = sub[v].reindex(obs=ds.obs)
     for v in ds.data_vars:
-        if v.startswith(("prof_", "shell_", "local_")):
+        if v.startswith(("prof_", "shell_", "local_", "control_")) and not v.endswith("shift_days"):
             if v.endswith("wv_platform"):
                 ds[v] = ds[v].fillna(b"").astype("S24") if ds[v].dtype.kind == "S" else \
                     ds[v].astype(object).where(ds[v].notnull(), "").astype("S24")
             else:
                 ds[v] = ds[v].astype("float32")
-            ds[v].attrs.update(describe(v.split("_", 1)[1]))
+            ds[v].attrs.update(describe("G:" + v.split("_", 1)[1]))
         if ds[v].dtype.kind == "f":
             enc[v] = {"zlib": True, "complevel": 4, "_FillValue": FILL_F if ds[v].dtype == np.float32 else np.nan}
         elif ds[v].dtype.kind in "iu":
@@ -166,7 +235,7 @@ def build_month(month, obs, orig_cols, derived_cols, profiles, shells, local, at
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--storms", required=True); p.add_argument("--along", required=True)
-    p.add_argument("--profiles"); p.add_argument("--shape"); p.add_argument("--shells"); p.add_argument("--local")
+    p.add_argument("--profiles"); p.add_argument("--shape"); p.add_argument("--shells"); p.add_argument("--local"); p.add_argument("--control")
     p.add_argument("--out", default="monthly")
     p.add_argument("--label", help="write every observation into one file named by this label "
                                    "(e.g. 1995-09) instead of splitting by calendar month")
@@ -178,6 +247,7 @@ def main():
     profiles = read_csv(a.profiles) if a.profiles else None
     shells = read_csv(a.shells) if a.shells else None
     local = xr.open_dataset(a.local).load() if a.local else None
+    control = xr.open_dataset(a.control).load() if a.control and os.path.exists(a.control) else None
     obs, orig_cols, derived = obs_frame(storms, along, shape)
     attrs = {
         "title": "Tracked convective storms with GridSat-B1 6.7 um water vapour sampling",
@@ -196,7 +266,7 @@ def main():
     else:
         groups = [(m.strftime("%Y-%m"), g) for m, g in obs.groupby(obs["datetime"].dt.to_period("M"))]
     for month, grp in groups:
-        ds, enc = build_month(str(month), grp, orig_cols, derived, profiles, shells, local, attrs)
+        ds, enc = build_month(str(month), grp, orig_cols, derived, profiles, shells, local, attrs, control)
         path = os.path.join(a.out, f"storms_gridsat_wv_{month}.nc")
         ds.to_netcdf(path, encoding=enc)
         print(f"{path}: {len(grp)} obs, {os.path.getsize(path) / 1e6:.1f} MB, {len(ds.data_vars)} variables")

@@ -102,7 +102,7 @@ def run_month(label, storms_csv, gridsat, work, outdir):
         ("control", [*PY, f"{HERE}/storm_wv_control.py", storms_csv, gridsat, p("control.nc")], p("control.nc")),
         ("netcdf", [*PY, f"{HERE}/build_monthly_nc.py", "--storms", storms_csv, "--along", p("along.csv"),
                     "--profiles", p("along_profiles.csv"), "--shape", p("sh_shape.csv"),
-                    "--shells", p("sh_shells.csv"), "--local", p("local.nc"), "--out", outdir, "--label", label],
+                    "--shells", p("sh_shells.csv"), "--local", p("local.nc"), "--control", p("control.nc"), "--out", outdir, "--label", label],
          os.path.join(outdir, f"storms_gridsat_wv_{label}.nc")),
     ]
     for name, cmd, product in steps:
