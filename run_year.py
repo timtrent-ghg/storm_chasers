@@ -128,16 +128,22 @@ def qc_month(path):
         wv_ok = float((ds.wv_valid_frac > 0.5).mean()) if "wv_valid_frac" in ds else np.nan
         ir_min = float(ds.gs_ir_min.min()) if "gs_ir_min" in ds else np.nan
         wv_med = float(ds.wv_p50.median()) if "wv_p50" in ds else np.nan
-        loc_ok = float(ds.local_wv_clear.notnull().any(("dt_hours", "zone")).mean()) if "local_wv_clear" in ds else np.nan
+        loc_any = ds.local_wv_clear.notnull().any(("dt_hours", "zone")) if "local_wv_clear" in ds else None
+        loc_ok = float(loc_any.mean()) if loc_any is not None else np.nan
+        # local coverage where the storm itself has 6.7 um data: separates real gaps in the
+        # 6.7 um record (e.g. GMS-4, GOES-7 had no 6.7 um channel) from pipeline problems
+        has_wv = ds.wv_valid_frac > 0.5 if "wv_valid_frac" in ds else None
+        loc_wv = (float(loc_any.where(has_wv, drop=True).mean())
+                  if loc_any is not None and has_wv is not None and bool(has_wv.any()) else np.nan)
     flags = []
     if has_fp < 0.6: flags.append("few footprints")
     if not np.isnan(wv_ok) and wv_ok < 0.3: flags.append("little WV data")
     if not np.isnan(ir_min) and ir_min < 160: flags.append("IR < 160 K")
     if not np.isnan(wv_med) and not (200 < wv_med < 250): flags.append("odd WV median")
-    if not np.isnan(loc_ok) and loc_ok < 0.5: flags.append("local evolution sparse")
+    if not np.isnan(loc_wv) and loc_wv < 0.8: flags.append("local evolution sparse where WV exists")
     return dict(file=os.path.basename(path), n_obs=n, frac_footprint=round(has_fp, 3),
                 frac_wv=round(wv_ok, 3), ir_min_K=round(ir_min, 1), wv_p50_median_K=round(wv_med, 1),
-                frac_local=round(loc_ok, 3), flags="; ".join(flags))
+                frac_local=round(loc_ok, 3), frac_local_where_wv=round(loc_wv, 3), flags="; ".join(flags))
 
 
 def main():
