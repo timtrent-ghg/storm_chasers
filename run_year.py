@@ -148,6 +148,14 @@ def main():
     a.add_argument("--workers", type=int, help="months in parallel (default: from RAM and cores)")
     a.add_argument("--test-cells", type=int, help="only the first N tracks of each month (testing)")
     args = a.parse_args()
+    # absolute paths: each step runs inside its month folder, so relative paths would break
+    args.storms, args.gridsat, args.work = (os.path.abspath(os.path.expanduser(x))
+                                            for x in (args.storms, args.gridsat, args.work))
+    if args.out:
+        args.out = os.path.abspath(os.path.expanduser(args.out))
+    for name, path, isdir in [("--storms", args.storms, False), ("--gridsat", args.gridsat, True)]:
+        if not (os.path.isdir(path) if isdir else os.path.isfile(path)):
+            a.error(f"{name}: not found: {path}")
 
     out = args.out or os.path.join(args.work, "monthly")
     os.makedirs(os.path.join(args.work, "logs"), exist_ok=True)
