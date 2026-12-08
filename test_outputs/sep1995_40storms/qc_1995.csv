@@ -1,0 +1,2 @@
+month,status,file,n_obs,frac_footprint,frac_wv,ir_min_K,wv_p50_median_K,frac_local,flags
+1995-09,ok,storms_gridsat_wv_1995-09.nc,497,0.926,0.895,186.6,220.5,0.926,

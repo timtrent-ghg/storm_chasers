@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Run the GridSat 6.7 um storm pipeline for one year, month by month, in parallel.
+
+Steps
+  1. split   the year's storm CSV into one CSV per month. Whole tracks are kept
+             together: a storm belongs to the month in which its track starts.
+  2. process each month: along-track -> shape/shells -> local -> control -> netCDF
+             (scripts: storm_wv_pipeline, storm_wv_shape, storm_wv_local,
+             storm_wv_control, build_monthly_nc). Finished steps are skipped, so a
+             crashed or stopped run resumes where it stopped.
+  3. qc      check each month's netCDF and write qc_<year>.csv; months that fail a
+             check are listed at the end.
+
+GridSat files for the year (plus one day before and two days after) must already be
+in --gridsat, e.g. from:
+  python3 get_gridsat.py --start "<year-1>-12-31 00:00" --end "<year+1>-01-02 21:00" --out gridsat_<year>
+
+Examples
+  python3 run_year.py --year 1995 --storms 1995.csv --gridsat gridsat_1995 --work work_1995
+  python3 run_year.py --year 1995 --storms 1995.csv --gridsat gridsat_1995 --work work_1995 --months 9
+  python3 run_year.py ... --test-cells 50          # quick end-to-end test on 50 storms per month
+
+Parallel months are limited by memory (about 4.5 GB per month at the local and control
+steps) and by CPU cores; --workers overrides the automatic choice.
+"""
+import argparse, os, subprocess, sys, time
+from concurrent.futures import ProcessPoolExecutor, as_completed
+import numpy as np
+import pandas as pd
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PY = [sys.executable, "-I"]
+GB_PER_MONTH = 4.5
+GB_RESERVED = 6.0          # desktop, OS, file cache
+
+
+def total_ram_gb():
+    try:
+        with open("/proc/meminfo") as f:
+            return int(f.readline().split()[1]) / 1e6
+    except Exception:
+        return 16.0
+
+
+def auto_workers():
+    by_mem = int((total_ram_gb() - GB_RESERVED) // GB_PER_MONTH)
+    by_cpu = max(1, (os.cpu_count() or 2) - 1)
+    return max(1, min(by_mem, by_cpu, 12))
+
+
+# ---------------------------------------------------------------- 1. split
+def split_storms(csv, year, outdir, test_cells=None, chunksize=1_000_000):
+    os.makedirs(outdir, exist_ok=True)
+    done = os.path.join(outdir, ".split_done")
+    if os.path.exists(done):
+        print("split: already done")
+        return
+    print("split: pass 1, start time of each track")
+    first = {}
+    for ch in pd.read_csv(csv, chunksize=chunksize, usecols=["cell", "datetime"], low_memory=False):
+        ch["datetime"] = pd.to_datetime(ch.datetime, format="mixed")
+        m = ch.groupby("cell").datetime.min()
+        for c, t in m.items():
+            if c not in first or t < first[c]:
+                first[c] = t
+    start = pd.Series(first)
+    month_of = start.dt.month
+    month_of = month_of[start.dt.year == year]                 # tracks that start in this year
+    if test_cells:
+        month_of = month_of.groupby(month_of).head(test_cells)
+    print(f"split: {len(month_of)} tracks; pass 2, writing monthly files")
+    writers = {}
+    for ch in pd.read_csv(csv, chunksize=chunksize, low_memory=False):
+        ch = ch[ch.cell.isin(month_of.index)]
+        if ch.empty:
+            continue
+        ch = ch.assign(_m=ch.cell.map(month_of))
+        for m, g in ch.groupby("_m"):
+            path = os.path.join(outdir, f"storms_{year}-{int(m):02d}.csv")
+            g.drop(columns="_m").to_csv(path, mode="a", header=not os.path.exists(path), index=False)
+    open(done, "w").close()
+    for f in sorted(os.listdir(outdir)):
+        if f.endswith(".csv"):
+            print("  ", f, sum(1 for _ in open(os.path.join(outdir, f))) - 1, "rows")
+
+
+# ---------------------------------------------------------------- 2. one month
+def run_month(label, storms_csv, gridsat, work, outdir):
+    """Run all steps for one month; returns (label, status, seconds)."""
+    t0 = time.time()
+    d = os.path.join(work, label)
+    os.makedirs(d, exist_ok=True)
+    log = open(os.path.join(work, "logs", f"{label}.log"), "a")
+    p = lambda name: os.path.join(d, name)
+    steps = [
+        ("along", [*PY, f"{HERE}/storm_wv_pipeline.py", storms_csv, gridsat, p("along.csv")], p("along.csv")),
+        ("shape", [*PY, f"{HERE}/storm_wv_shape.py", storms_csv, gridsat, p("sh")], p("sh_shells.csv")),
+        ("local", [*PY, f"{HERE}/storm_wv_local.py", storms_csv, gridsat, p("local")], p("local.nc")),
+        ("control", [*PY, f"{HERE}/storm_wv_control.py", storms_csv, gridsat, p("control.nc")], p("control.nc")),
+        ("netcdf", [*PY, f"{HERE}/build_monthly_nc.py", "--storms", storms_csv, "--along", p("along.csv"),
+                    "--profiles", p("along_profiles.csv"), "--shape", p("sh_shape.csv"),
+                    "--shells", p("sh_shells.csv"), "--local", p("local.nc"), "--out", outdir, "--label", label],
+         os.path.join(outdir, f"storms_gridsat_wv_{label}.nc")),
+    ]
+    for name, cmd, product in steps:
+        marker = p(f".{name}_done")
+        if os.path.exists(marker) and os.path.exists(product):
+            continue
+        log.write(f"\n=== {name} {time.strftime('%Y-%m-%d %H:%M:%S')}\n"); log.flush()
+        s = time.time()
+        r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=d)
+        log.write(f"=== {name} exit {r.returncode} after {time.time() - s:.0f} s\n"); log.flush()
+        if r.returncode != 0:
+            return label, f"failed at {name} (see logs/{label}.log)", time.time() - t0
+        open(marker, "w").close()
+    return label, "ok", time.time() - t0
+
+
+# ---------------------------------------------------------------- 3. QC
+def qc_month(path):
+    import xarray as xr
+    with xr.open_dataset(path) as ds:
+        n = ds.sizes["obs"]
+        has_fp = float((ds.gs_npix > 0).mean())
+        wv_ok = float((ds.wv_valid_frac > 0.5).mean()) if "wv_valid_frac" in ds else np.nan
+        ir_min = float(ds.gs_ir_min.min()) if "gs_ir_min" in ds else np.nan
+        wv_med = float(ds.wv_p50.median()) if "wv_p50" in ds else np.nan
+        loc_ok = float(ds.local_wv_clear.notnull().any(("dt_hours", "zone")).mean()) if "local_wv_clear" in ds else np.nan
+    flags = []
+    if has_fp < 0.6: flags.append("few footprints")
+    if not np.isnan(wv_ok) and wv_ok < 0.3: flags.append("little WV data")
+    if not np.isnan(ir_min) and ir_min < 160: flags.append("IR < 160 K")
+    if not np.isnan(wv_med) and not (200 < wv_med < 250): flags.append("odd WV median")
+    if not np.isnan(loc_ok) and loc_ok < 0.5: flags.append("local evolution sparse")
+    return dict(file=os.path.basename(path), n_obs=n, frac_footprint=round(has_fp, 3),
+                frac_wv=round(wv_ok, 3), ir_min_K=round(ir_min, 1), wv_p50_median_K=round(wv_med, 1),
+                frac_local=round(loc_ok, 3), flags="; ".join(flags))
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("--year", type=int, required=True)
+    a.add_argument("--storms", required=True, help="the year's tracking CSV")
+    a.add_argument("--gridsat", required=True, help="folder of GridSat-B1 files (subset or full)")
+    a.add_argument("--work", required=True, help="working folder (intermediate files, logs)")
+    a.add_argument("--out", help="folder for monthly netCDF files (default: <work>/monthly)")
+    a.add_argument("--months", type=int, nargs="*", help="only these months (1-12)")
+    a.add_argument("--workers", type=int, help="months in parallel (default: from RAM and cores)")
+    a.add_argument("--test-cells", type=int, help="only the first N tracks of each month (testing)")
+    args = a.parse_args()
+
+    out = args.out or os.path.join(args.work, "monthly")
+    os.makedirs(os.path.join(args.work, "logs"), exist_ok=True)
+    os.makedirs(out, exist_ok=True)
+    sdir = os.path.join(args.work, "storms")
+    split_storms(args.storms, args.year, sdir, args.test_cells)
+
+    labels = [f"{args.year}-{m:02d}" for m in (args.months or range(1, 13))]
+    jobs = [(lb, os.path.join(sdir, f"storms_{lb}.csv")) for lb in labels
+            if os.path.exists(os.path.join(sdir, f"storms_{lb}.csv"))]
+    workers = args.workers or auto_workers()
+    print(f"process: {len(jobs)} months, {workers} in parallel "
+          f"(RAM {total_ram_gb():.0f} GB, {os.cpu_count()} CPUs)")
+    results = []
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(run_month, lb, csv, os.path.abspath(args.gridsat), os.path.abspath(args.work),
+                          os.path.abspath(out)) for lb, csv in jobs]
+        for f in as_completed(futs):
+            lb, status, secs = f.result()
+            results.append((lb, status))
+            print(f"  {lb}: {status} ({secs / 3600:.1f} h)", flush=True)
+
+    rows = []
+    for lb, status in sorted(results):
+        nc = os.path.join(out, f"storms_gridsat_wv_{lb}.nc")
+        rows.append(dict(month=lb, status=status, **(qc_month(nc) if status == "ok" and os.path.exists(nc) else {})))
+    qc = pd.DataFrame(rows)
+    qc_path = os.path.join(args.work, f"qc_{args.year}.csv")
+    qc.to_csv(qc_path, index=False)
+    print(f"\nQC written to {qc_path}")
+    print(qc.to_string(index=False))
+    bad = qc[(qc.status != "ok") | (qc["flags"].fillna("") != "" if "flags" in qc else False)]
+    print("\nAll months passed." if bad.empty else f"\nCheck these months: {', '.join(bad.month)}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,237 @@
+
+=== along 2026-12-08 08:01:55
+1995-09-12 18:00:00 1 storms
+1995-09-12 21:00:00 2 storms
+1995-09-13 00:00:00 2 storms
+1995-09-13 03:00:00 2 storms
+1995-09-13 06:00:00 3 storms
+1995-09-13 09:00:00 6 storms
+1995-09-13 12:00:00 7 storms
+1995-09-13 15:00:00 10 storms
+1995-09-13 18:00:00 14 storms
+1995-09-13 21:00:00 17 storms
+1995-09-14 00:00:00 23 storms
+1995-09-14 03:00:00 35 storms
+1995-09-14 06:00:00 40 storms
+1995-09-14 09:00:00 40 storms
+1995-09-14 12:00:00 40 storms
+1995-09-14 15:00:00 40 storms
+1995-09-14 18:00:00 40 storms
+1995-09-14 21:00:00 40 storms
+1995-09-15 00:00:00 40 storms
+1995-09-15 03:00:00 24 storms
+1995-09-15 06:00:00 17 storms
+1995-09-15 09:00:00 15 storms
+1995-09-15 12:00:00 6 storms
+1995-09-15 15:00:00 5 storms
+1995-09-15 18:00:00 4 storms
+1995-09-15 21:00:00 4 storms
+1995-09-16 00:00:00 4 storms
+1995-09-16 03:00:00 3 storms
+1995-09-16 06:00:00 3 storms
+1995-09-16 09:00:00 3 storms
+1995-09-16 12:00:00 2 storms
+1995-09-16 15:00:00 2 storms
+1995-09-16 18:00:00 1 storms
+1995-09-16 21:00:00 1 storms
+1995-09-17 00:00:00 1 storms
+wrote /tmp/work_t/1995-09/along_profiles.csv
+wrote /tmp/work_t/1995-09/along.csv 497 rows; 497 with GridSat
+=== along exit 0 after 88 s
+
+=== shape 2026-12-08 08:03:23
+1995-09-12 18:00:00 1 storms
+1995-09-12 21:00:00 1 storms
+1995-09-13 00:00:00 2 storms
+1995-09-13 03:00:00 2 storms
+1995-09-13 06:00:00 3 storms
+1995-09-13 09:00:00 5 storms
+1995-09-13 12:00:00 5 storms
+1995-09-13 15:00:00 9 storms
+1995-09-13 18:00:00 12 storms
+1995-09-13 21:00:00 15 storms
+1995-09-14 00:00:00 20 storms
+1995-09-14 03:00:00 34 storms
+1995-09-14 06:00:00 36 storms
+1995-09-14 09:00:00 38 storms
+1995-09-14 12:00:00 38 storms
+1995-09-14 15:00:00 40 storms
+1995-09-14 18:00:00 38 storms
+1995-09-14 21:00:00 38 storms
+1995-09-15 00:00:00 33 storms
+1995-09-15 03:00:00 22 storms
+1995-09-15 06:00:00 15 storms
+1995-09-15 09:00:00 15 storms
+1995-09-15 12:00:00 6 storms
+1995-09-15 15:00:00 5 storms
+1995-09-15 18:00:00 3 storms
+1995-09-15 21:00:00 4 storms
+1995-09-16 00:00:00 4 storms
+1995-09-16 03:00:00 3 storms
+1995-09-16 06:00:00 3 storms
+1995-09-16 09:00:00 3 storms
+1995-09-16 12:00:00 2 storms
+1995-09-16 15:00:00 2 storms
+1995-09-16 18:00:00 1 storms
+1995-09-16 21:00:00 1 storms
+1995-09-17 00:00:00 1 storms
+wrote /tmp/work_t/1995-09/sh_shape.csv 460 and /tmp/work_t/1995-09/sh_shells.csv
+=== shape exit 0 after 86 s
+
+=== local 2026-12-08 08:04:49
+1995-09-12 18:00:00 1 points, 25 times
+1995-09-12 21:00:00 1 points, 25 times
+1995-09-13 00:00:00 2 points, 25 times
+1995-09-13 03:00:00 2 points, 25 times
+1995-09-13 06:00:00 3 points, 25 times
+1995-09-13 09:00:00 5 points, 25 times
+1995-09-13 12:00:00 5 points, 25 times
+1995-09-13 15:00:00 9 points, 25 times
+1995-09-13 18:00:00 12 points, 25 times
+1995-09-13 21:00:00 15 points, 25 times
+1995-09-14 00:00:00 20 points, 25 times
+1995-09-14 03:00:00 34 points, 25 times
+1995-09-14 06:00:00 36 points, 25 times
+1995-09-14 09:00:00 38 points, 25 times
+1995-09-14 12:00:00 38 points, 25 times
+1995-09-14 15:00:00 40 points, 25 times
+1995-09-14 18:00:00 38 points, 25 times
+1995-09-14 21:00:00 38 points, 25 times
+1995-09-15 00:00:00 33 points, 25 times
+1995-09-15 03:00:00 22 points, 25 times
+1995-09-15 06:00:00 15 points, 25 times
+1995-09-15 09:00:00 15 points, 25 times
+1995-09-15 12:00:00 6 points, 25 times
+1995-09-15 15:00:00 5 points, 25 times
+1995-09-15 18:00:00 3 points, 25 times
+1995-09-15 21:00:00 4 points, 25 times
+1995-09-16 00:00:00 4 points, 25 times
+1995-09-16 03:00:00 3 points, 25 times
+1995-09-16 06:00:00 3 points, 25 times
+1995-09-16 09:00:00 3 points, 25 times
+1995-09-16 12:00:00 2 points, 25 times
+1995-09-16 15:00:00 2 points, 25 times
+1995-09-16 18:00:00 1 points, 25 times
+1995-09-16 21:00:00 1 points, 25 times
+1995-09-17 00:00:00 1 points, 25 times
+wrote /tmp/work_t/1995-09/local.csv 57500 rows and /tmp/work_t/1995-09/local.nc {'point': 460, 'dt_hours': 25, 'zone': 5}
+=== local exit 0 after 83 s
+
+=== control 2026-12-08 08:06:12
+zones 1995-09-12 18:00:00 1 shift 4
+zones 1995-09-12 21:00:00 2 shift 4
+zones 1995-09-13 00:00:00 2 shift 4
+zones 1995-09-13 03:00:00 2 shift 4
+zones 1995-09-13 06:00:00 3 shift 4
+zones 1995-09-13 09:00:00 6 shift 4
+zones 1995-09-13 12:00:00 7 shift 4
+zones 1995-09-13 15:00:00 10 shift 4
+zones 1995-09-13 18:00:00 14 shift 4
+zones 1995-09-13 21:00:00 17 shift 4
+zones 1995-09-14 00:00:00 23 shift 4
+zones 1995-09-14 03:00:00 35 shift 4
+zones 1995-09-14 06:00:00 40 shift 4
+zones 1995-09-14 09:00:00 40 shift 4
+zones 1995-09-14 12:00:00 40 shift 4
+zones 1995-09-14 15:00:00 40 shift 4
+zones 1995-09-14 18:00:00 40 shift 4
+zones 1995-09-14 21:00:00 40 shift 4
+zones 1995-09-15 00:00:00 40 shift 3
+zones 1995-09-15 03:00:00 24 shift 3
+zones 1995-09-15 06:00:00 17 shift 3
+zones 1995-09-15 09:00:00 15 shift 3
+zones 1995-09-15 12:00:00 6 shift 3
+zones 1995-09-15 15:00:00 5 shift 3
+zones 1995-09-15 18:00:00 4 shift -3
+zones 1995-09-15 21:00:00 4 shift -3
+zones 1995-09-16 00:00:00 4 shift -3
+zones 1995-09-16 03:00:00 3 shift -3
+zones 1995-09-16 06:00:00 3 shift -3
+zones 1995-09-16 09:00:00 3 shift -3
+zones 1995-09-16 12:00:00 2 shift -3
+zones 1995-09-16 15:00:00 2 shift -3
+zones 1995-09-16 18:00:00 1 shift -3
+zones 1995-09-16 21:00:00 1 shift -3
+zones 1995-09-17 00:00:00 1 shift -3
+sampled 1995-09-11 18:00:00 3
+sampled 1995-09-11 21:00:00 7
+sampled 1995-09-12 00:00:00 11
+sampled 1995-09-12 03:00:00 14
+sampled 1995-09-12 06:00:00 17
+sampled 1995-09-12 09:00:00 20
+sampled 1995-09-12 12:00:00 22
+sampled 1995-09-12 15:00:00 24
+sampled 1995-09-12 18:00:00 25
+sampled 1995-09-12 21:00:00 26
+sampled 1995-09-13 00:00:00 27
+sampled 1995-09-13 03:00:00 27
+sampled 1995-09-13 06:00:00 27
+sampled 1995-09-13 09:00:00 27
+sampled 1995-09-13 12:00:00 27
+sampled 1995-09-13 15:00:00 27
+sampled 1995-09-13 18:00:00 27
+sampled 1995-09-13 21:00:00 27
+sampled 1995-09-14 00:00:00 27
+sampled 1995-09-14 03:00:00 27
+sampled 1995-09-14 06:00:00 27
+sampled 1995-09-14 09:00:00 27
+sampled 1995-09-14 12:00:00 27
+sampled 1995-09-14 15:00:00 27
+sampled 1995-09-14 18:00:00 27
+sampled 1995-09-14 21:00:00 24
+sampled 1995-09-15 00:00:00 20
+sampled 1995-09-15 03:00:00 16
+sampled 1995-09-15 06:00:00 13
+sampled 1995-09-15 09:00:00 10
+sampled 1995-09-15 12:00:00 7
+sampled 1995-09-15 15:00:00 5
+sampled 1995-09-15 18:00:00 4
+sampled 1995-09-15 21:00:00 4
+sampled 1995-09-16 00:00:00 5
+sampled 1995-09-16 03:00:00 6
+sampled 1995-09-16 06:00:00 9
+sampled 1995-09-16 09:00:00 14
+sampled 1995-09-16 12:00:00 19
+sampled 1995-09-16 15:00:00 28
+sampled 1995-09-16 18:00:00 40
+sampled 1995-09-16 21:00:00 55
+sampled 1995-09-17 00:00:00 108
+sampled 1995-09-17 03:00:00 164
+sampled 1995-09-17 06:00:00 215
+sampled 1995-09-17 09:00:00 268
+sampled 1995-09-17 12:00:00 312
+sampled 1995-09-17 15:00:00 357
+sampled 1995-09-17 18:00:00 395
+sampled 1995-09-17 21:00:00 433
+sampled 1995-09-18 00:00:00 433
+sampled 1995-09-18 03:00:00 433
+sampled 1995-09-18 06:00:00 433
+sampled 1995-09-18 09:00:00 433
+sampled 1995-09-18 12:00:00 433
+sampled 1995-09-18 15:00:00 433
+sampled 1995-09-18 18:00:00 433
+sampled 1995-09-18 21:00:00 432
+sampled 1995-09-19 00:00:00 431
+sampled 1995-09-19 03:00:00 429
+sampled 1995-09-19 06:00:00 427
+sampled 1995-09-19 09:00:00 424
+sampled 1995-09-19 12:00:00 419
+sampled 1995-09-19 15:00:00 414
+sampled 1995-09-19 18:00:00 405
+sampled 1995-09-19 21:00:00 393
+sampled 1995-09-20 00:00:00 378
+sampled 1995-09-20 03:00:00 325
+sampled 1995-09-20 06:00:00 269
+sampled 1995-09-20 09:00:00 218
+sampled 1995-09-20 12:00:00 165
+sampled 1995-09-20 15:00:00 121
+sampled 1995-09-20 18:00:00 76
+sampled 1995-09-20 21:00:00 38
+wrote /tmp/work_t/1995-09/control.nc {'point': 460, 'dt_hours': 25, 'zone': 5}
+=== control exit 0 after 121 s
+
+=== netcdf 2026-12-08 08:08:13
+/home/claude/build_monthly_nc.py:91: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  obs["obs"] = np.arange(len(obs))
+/tmp/work_t/monthly/storms_gridsat_wv_1995-09.nc: 497 obs, 2.4 MB, 223 variables
+=== netcdf exit 0 after 2 s

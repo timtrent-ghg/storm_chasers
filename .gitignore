@@ -1,0 +1,14 @@
+# Data and run products stay out of git (a year of GridSat subsets is ~35 GB)
+*.nc
+*.csv
+*.zip
+*.pkl
+gridsat_*/
+work_*/
+logs/
+__pycache__/
+.ipynb_checkpoints/
+
+# ...except the small committed test run and figures
+!test_outputs/**
+!figures/output/**

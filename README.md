@@ -1,0 +1,64 @@
+# storm_chasers
+
+Maps GridSat-B1 6.7 um water-vapour brightness temperatures onto convective storms
+from tobac tracking CSVs (one file per year), for work on atmospheric water residence
+time: along-track footprint, box, ring and elliptical-shell sampling, and the local
+6.7 um evolution from -24 h to +48 h at every storm point, with a same-place control.
+
+
+Needs Python 3.9+ with numpy, pandas, scipy, xarray, netCDF4.
+
+One year (example 1995):
+
+1. Download and subset GridSat (overnight; rerun the same command until no files fail):
+
+       python3 get_gridsat.py --start "1994-12-31 00:00" --end "1996-01-02 21:00" --out gridsat_1995
+
+2. Test the whole chain quickly on 30 storms of one month:
+
+       python3 run_year.py --year 1995 --storms 1995.csv --gridsat gridsat_1995 --work work_1995_test --months 9 --test-cells 30
+
+3. Run the year (resumable: rerun the same command after a stop or crash):
+
+       python3 run_year.py --year 1995 --storms 1995.csv --gridsat gridsat_1995 --work work_1995
+
+Outputs: work_1995/monthly/storms_gridsat_wv_1995-MM.nc (one per month, original CSV
+columns + all GridSat results), work_1995/qc_1995.csv (checks), work_1995/logs/.
+
+Scripts: get_gridsat.py (download), run_year.py (driver), storm_wv_pipeline.py (along-track),
+storm_wv_shape.py (shape, shells, quarters, flags), storm_wv_local.py (-24/+48 h evolution),
+storm_wv_control.py (same place, other day), build_monthly_nc.py (monthly netCDF).
+
+No UTH is computed. Every 6.7 um sample carries what is needed to compute it offline:
+
+- `*wv*` / `wvbt_*`: 6.7 um brightness temperatures (K), clear-sky where named so.
+- `*wv_platform`: the GridSat satellite that supplied those 6.7 um pixels (from the
+  packed `satid_wv`, primary = nadir-most satellite), e.g. GOES-8, GMS-5, Meteosat-5.
+  Empty when no 6.7 um data. A name ending " (nearest)" means the GridSat file had no
+  `satid_wv` and the platform was guessed from the nearest sub-satellite longitude;
+  files from the current get_gridsat.py always include `satid_wv`.
+- `*wv_platform_frac`: fraction of the pixels that came from that platform.
+- `*vza` / `vza_*`: median view zenith angle (degrees) of those pixels, each from its
+  own platform, using the file's sub-satellite lat/lon.
+
+These exist for the footprint (`wv_platform`, `wv_vza`), the core/centroid/pt
+centres, the fixed rings (`*_0_100km` ...), the ellipse and circle summaries
+(`ell_*`, `circ_*`), every shell x sector (`shell_*`), the local evolution
+(`local_*`) and the control file.
+
+
+## Repository layout
+
+- top level: the pipeline (see above).
+- `figures/`: figure and exploration scripts, and `analysis_notebook.ipynb` (outputs
+  cleared), which made the paper sampling figure (`fig_gridsat_sampling_v4.png`) and the
+  drying-time figure. The notebook and `shape_case.py` / `fig_sampling.py` point at the
+  test-case files (15 Sep 1995); edit the paths at their top to rerun.
+  `uth.py` and `uth_global.py` are early UTH explorations with placeholder coefficients;
+  the pipeline itself no longer computes UTH. `track_gridsat.py` needs tobac.
+- `figures/output/`: the figures made during development.
+- `test_outputs/sep1995_40storms/`: an end-to-end test run of the current code
+  (`run_year.py --months 9 --test-cells 40`) on the 15 Sep 1995 storm subset:
+  monthly netCDF, per-step files, QC table and log. GridSat files for 15 Sep had
+  `satid_wv`; the other days were older subsets without it, so their platform names
+  carry " (nearest)".
