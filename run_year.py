@@ -67,7 +67,10 @@ def split_storms(csv, year, outdir, test_cells=None, chunksize=1_000_000):
     month_of = start.dt.month
     month_of = month_of[start.dt.year == year]                 # tracks that start in this year
     if test_cells:
-        month_of = month_of.groupby(month_of).head(test_cells)
+        # random tracks spread through each month (fixed seed, so reruns pick the same ones);
+        # the first N by cell id all start on day 1 and can come from one region
+        month_of = month_of.groupby(month_of, group_keys=False).apply(
+            lambda g: g.sample(min(test_cells, len(g)), random_state=0))
     print(f"split: {len(month_of)} tracks; pass 2, writing monthly files")
     writers = {}
     for ch in pd.read_csv(csv, chunksize=chunksize, low_memory=False):
@@ -146,7 +149,7 @@ def main():
     a.add_argument("--out", help="folder for monthly netCDF files (default: <work>/monthly)")
     a.add_argument("--months", type=int, nargs="*", help="only these months (1-12)")
     a.add_argument("--workers", type=int, help="months in parallel (default: from RAM and cores)")
-    a.add_argument("--test-cells", type=int, help="only the first N tracks of each month (testing)")
+    a.add_argument("--test-cells", type=int, help="only N random tracks per month (testing; same tracks on every rerun)")
     args = a.parse_args()
     # absolute paths: each step runs inside its month folder, so relative paths would break
     args.storms, args.gridsat, args.work = (os.path.abspath(os.path.expanduser(x))
