@@ -13,7 +13,8 @@ Selection (defaults):
   * per zone and time: storm and control 6.7 um from the same satellite, so
     inter-satellite biases cancel; '(nearest)' platform guesses are dropped
   * per zone and time: median view zenith angle <= --vza-max (65 deg) for both
-    storm and control; 6.7 um BTs from slanted views are biased warm (limb effect)
+    storm and control; 6.7 um BTs from slanted views are biased cold (limb darkening:
+    the longer path moves the weighting function up to colder levels)
   * anomaly = value minus the median over -24 to -12 h (baseline); |anomaly| < 15 K
 Uncertainty: bootstrap over storms (cells), not rows, because rows of one storm are
 not independent. Intervals are 5-95 %.
