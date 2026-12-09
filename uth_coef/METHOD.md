@@ -85,4 +85,5 @@ reference HIRS changed over time, and HIRS/3 and HIRS/4 moved channel 12 to 6.5 
   of the search range.
 * Only Meteosat-3, Meteosat-5, GOES-8 and GMS-5 are confirmed in GridSat files so far.
 * UTH above 100 % occurs near storms (thin cirrus passing the clear-sky test). Values
-  are not capped.
+  between 100 and 200 % are kept. Values above 200 % (clear-sky BT below about 227 K at
+  nadir) are cloud or bad 6.7 um pixels and are set to missing (STORM_UTH_MAX).

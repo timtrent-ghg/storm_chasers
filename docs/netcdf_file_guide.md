@@ -322,7 +322,8 @@ Notes:
 - The software does not calculate UTH in cloud. In cloud, the 6.7 µm BT is the
   temperature of the cloud top. Thus the footprint and the pixel boxes have no UTH.
 - UTH can be more than 100 % near storms. Thin cirrus can pass the clear-sky test and
-  make the BT colder. The software does not change these values.
+  make the BT colder. The software keeps values to 200 %. A value more than 200 % is
+  cloud or a bad pixel. The software sets these values to missing.
 - The accuracy of one UTH value is approximately 7 %RH (approximately 18 %). The
   accuracy is better in the tropics (approximately 5 %RH). Refer to `uth_coef/METHOD.md`.
 
