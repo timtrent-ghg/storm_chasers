@@ -70,6 +70,18 @@ Add `--quantity uth` for the same analysis in clear-sky UTH (%RH); outputs end i
 Defaults: fp_flag == 0, |lat| <= 30 (`--lat-max`), storm and control from the same satellite,
 view zenith angle <= 65 deg for both (`--vza-max`, negative to turn off).
 
+## One storm's story
+
+    python3 figures/storm_story.py work_1995/monthly/storms_gridsat_wv_1995-09.nc --cell 702974 \
+        --gridsat /path/to/gridsat_1995 --out story_702974.png
+
+One figure for one storm (cell id): maps of clear-sky UTH at birth, peak, last sighting
+and afterwards (needs `--gridsat`); its cold-cloud area through life; UTH at the place it
+peaked against the control; and storm minus control for every zone. `--anchor birth|death`
+changes the reference time, `--quantity bt` uses the 6.7 um BT. Without `--gridsat` only
+the lower panels are drawn (they come from the monthly files). Pass two months' files for
+a storm that crosses a month boundary. Example: `figures/output/story_702974.png`.
+
 ## Output file guide
 
 `docs/netcdf_file_guide.md` describes every variable in the monthly netCDF files
