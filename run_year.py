@@ -20,8 +20,9 @@ Examples
   python3 run_year.py --year 1995 --storms 1995.csv --gridsat gridsat_1995 --work work_1995 --months 9
   python3 run_year.py ... --test-cells 50          # quick end-to-end test on 50 storms per month
 
-Parallel months are limited by memory (about 4.5 GB per month at the local and control
-steps) and by CPU cores; --workers overrides the automatic choice.
+Parallel months are limited by memory (allowance GB_PER_MONTH per month, set for the
+local and control steps on full months) and by CPU cores; --workers overrides the
+automatic choice. Each step's peak memory is written to the month's log.
 """
 import argparse, os, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -30,7 +31,7 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PY = [sys.executable, "-I"]
-GB_PER_MONTH = 4.5
+GB_PER_MONTH = 15.0       # full 1995 months: 5 in parallel on 66 GB were killed at local
 GB_RESERVED = 6.0          # desktop, OS, file cache
 
 
@@ -111,10 +112,14 @@ def run_month(label, storms_csv, gridsat, work, outdir):
             continue
         log.write(f"\n=== {name} {time.strftime('%Y-%m-%d %H:%M:%S')}\n"); log.flush()
         s = time.time()
-        r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=d)
-        log.write(f"=== {name} exit {r.returncode} after {time.time() - s:.0f} s\n"); log.flush()
-        if r.returncode != 0:
-            return label, f"failed at {name} (see logs/{label}.log)", time.time() - t0
+        pr = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=d)
+        _, status, ru = os.wait4(pr.pid, 0)
+        rc = os.waitstatus_to_exitcode(status)
+        peak = ru.ru_maxrss / 1e6                       # kB -> GB (Linux)
+        log.write(f"=== {name} exit {rc} after {time.time() - s:.0f} s, peak memory {peak:.1f} GB\n"); log.flush()
+        if rc != 0:
+            why = " - killed, probably out of memory: rerun with fewer --workers" if rc == -9 else ""
+            return label, f"failed at {name}{why} (see logs/{label}.log)", time.time() - t0
         open(marker, "w").close()
     return label, "ok", time.time() - t0
 
