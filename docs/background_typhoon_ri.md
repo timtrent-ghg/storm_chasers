@@ -18,7 +18,7 @@ tropical cyclone rapid intensification. *Nat. Commun.*, 13, 6626.
 - Storm-local ERA5 environments (vertically averaged RH at 850/700/600 hPa, 850–200 hPa
   shear, SST, potential intensity, all within 5° after removing the vortex by spectral
   filtering) became more favourable. RI probability climbs from about 1–2 % with no
-  favourable thresholds met to over 20 % with all four.
+  favourable thresholds met to roughly 13–25 % with all four, depending on basin.
 - Tropical-mean RH trends have **opposite signs in ERA5 and MERRA-2**: reanalysis
   humidity is not reliable for trends, a strong argument for an observed humidity record.
 - For the PhD: a train-on-early, test-on-late split sees a rising RI base rate, so
