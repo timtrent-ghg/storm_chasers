@@ -112,3 +112,7 @@ the footprint pixels are. Filter on `fp_flag == 0` for the strict definition.
   monthly netCDF, per-step files, QC table and log. GridSat files for 15 Sep had
   `satid_wv`; the other days were older subsets without it, so their platform names
   carry " (nearest)".
+
+## Typhoon rapid intensification (PhD starting material)
+
+The [`typhoon_ri/`](typhoon_ri/) folder holds a first feasibility test of a layered relative-humidity retrieval for the Himawari AHI water vapour bands, for a proposed PhD project on humidity asymmetry and typhoon rapid intensification.

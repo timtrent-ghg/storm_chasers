@@ -17,3 +17,6 @@ __pycache__/
 uth_coef/*.npz
 uth_coef/results*/
 !uth_coef/uth_coefficients_*.csv
+
+# typhoon_ri: simulated data stay out of git
+typhoon_ri/work/
